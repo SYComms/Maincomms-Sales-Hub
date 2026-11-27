@@ -3931,6 +3931,11 @@ def create_pdf_dossier(
 # ==========================================
 
 
+# All of this app's saved data lives in its own folder of the data repo. Fixed in code (not Secrets) so that even if
+# GITHUB_REPO points at the same repo as the SW Telecoms Sales Hub, the two apps can never read or write each other's data.
+MAINCOMS_DATA_PREFIX = "maincoms-hub/"
+
+
 def _secret_value(key: str, default: str = "") -> str:
     try:
         return str(st.secrets.get(key, default) or default)
@@ -3951,10 +3956,10 @@ class SentLog:
         self.repo = _secret_value("GITHUB_REPO")  # e.g. "SYComms/maincoms-hub-data"
         self.branch = _secret_value("GITHUB_BRANCH", "main")
         # Everything this app saves sits in one folder of the data repo, so it never touches other apps' files
-        prefix = _secret_value("GITHUB_PATH_PREFIX", "sales-hub/").strip().lstrip("/")
+        prefix = MAINCOMS_DATA_PREFIX  # Fixed: never shares a folder with the SW Telecoms Sales Hub
         if prefix and not prefix.endswith("/"):
             prefix += "/"
-        self.path = _secret_value(path_secret) or (prefix + default_path)
+        self.path = prefix + default_path  # Per-file path Secrets are ignored: everything stays in maincoms-hub/
         self.compact = compact
         self.backend = "github" if (self.token and self.repo) else "local"
         try:
@@ -4092,10 +4097,10 @@ class ShardedStore:
         self.token = _secret_value("GITHUB_TOKEN")
         self.repo = _secret_value("GITHUB_REPO")
         self.branch = _secret_value("GITHUB_BRANCH", "main")
-        prefix = _secret_value("GITHUB_PATH_PREFIX", "sales-hub/").strip().lstrip("/")
+        prefix = MAINCOMS_DATA_PREFIX  # Fixed: never shares a folder with the SW Telecoms Sales Hub
         if prefix and not prefix.endswith("/"):
             prefix += "/"
-        self.dir = (_secret_value(dir_secret) or (prefix + default_dir)).strip("/")
+        self.dir = (prefix + default_dir).strip("/")
         self.path = self.dir + "/"
         self.backend = "github" if (self.token and self.repo) else "local"
         self.legacy = legacy
