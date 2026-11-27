@@ -22,7 +22,7 @@ jobs:
 
       - name: Visit app and wake it if asleep
         env:
-          APP_URL: https://YOUR-MAINCOMS-APP.streamlit.app/   # change to this app's address after deploying
+          APP_URL: https://maincomms-sales-app.streamlit.app/
         run: |
           cat > wake.js <<'EOF'
           const { chromium } = require('playwright');
