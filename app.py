@@ -8531,9 +8531,9 @@ def render_caller_page() -> None:
              (str(appts_today), "Booked today", "done")], f"Calling as {crm_user()}")
     flash()
     show_crm_error()
-    later = sorted((r.get("next_time"), r) for r in data.values() if isinstance(r, dict) and r.get("next_time")
+    later = sorted(((r.get("next_time"), r) for r in data.values() if isinstance(r, dict) and r.get("next_time")
                    and to_date(r.get("next_action")) == today and not due_now(r, now_)
-                   and (r.get("status") or "New") not in CLOSED)
+                   and (r.get("status") or "New") not in CLOSED), key=lambda x: str(x[0]))  # key: two equal times can't compare records
     if later:
         t_, r_ = later[0]
         st.caption(f"⏰ Next timed call-back: **{t_}** {esc(rec_label(r_))}"
@@ -8755,9 +8755,9 @@ def render_local_page() -> None:
     flash()
     show_crm_error()
     with st.container(key="card-sh-area"):
-        section_header("01", "Area", "A postcode district (CF10), postcode area (CF) or a town name.")
+        section_header("01", "Area", "A postcode district (SO15), postcode area (SO) or a town name.")
         a1, a2 = st.columns([1.3, 1])
-        area = a1.text_input("Area", key="local_area", placeholder="e.g. CF10, NP20 or Bridgend").strip()
+        area = a1.text_input("Area", key="local_area", placeholder="e.g. SO15, PO1 or Bournemouth").strip()
         recent_days = a2.selectbox("Leave out anyone called in the last", [0, 3, 7, 14], index=2, key="local_recent",
                                    format_func=lambda d: "Show everyone" if d == 0 else f"{d} days")
         if not area:
@@ -9254,7 +9254,7 @@ def render_segment_filters(prefix: str, show_status: bool = True, defaults: Opti
     g2.text_input("Search", key=_seg_key(prefix, "q"), placeholder="Company, contact, phone, postcode, supplier…")
     am = fmt(opts["areas"])
     g3.multiselect("Postcode area", [a for a, _ in opts["areas"]], key=_seg_key(prefix, "areas"),
-                   format_func=lambda a: am.get(a, a), placeholder="e.g. CF, NP, SA")
+                   format_func=lambda a: am.get(a, a), placeholder="e.g. SO, PO, BH, GU")
     h1, h2, h3, h4 = st.columns(4)
     h1.multiselect("Staff", [b for b, _, _ in EMP_BANDS] + ["Unknown"], key=_seg_key(prefix, "emp"), placeholder="Any size")
     h2.multiselect("Lease / contract end", LEASE_BANDS, key=_seg_key(prefix, "lease"), placeholder="Any")
