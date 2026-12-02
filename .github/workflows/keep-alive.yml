@@ -2,45 +2,65 @@ name: Keep Streamlit app awake
 
 on:
   schedule:
-    - cron: "0 */4 * * *"   # every 4 hours (UTC)
-  workflow_dispatch:         # lets you run it manually from the Actions tab
+    - cron: "17 */4 * * *" # every 4 hours (UTC), off the hour so GitHub doesn't skip it
+  workflow_dispatch: # lets you run it manually from the Actions tab
+
+permissions:
+  actions: write # needed by the keepalive step at the bottom
+  contents: read # needed to check out the repo if it is ever made private
 
 jobs:
   wake:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
         with:
-          node-version: 20
+          python-version: "3.12"
 
-      - name: Install Playwright (headless Chrome)
+      - name: Install Playwright (headless browser)
         run: |
-          npm init -y > /dev/null
-          npm install playwright@1
-          npx playwright install --with-deps chromium
+          pip install playwright
+          python -m playwright install --with-deps chromium
 
-      - name: Visit app and wake it if asleep
+      - name: Visit the app and wake it if it is asleep
         env:
           APP_URL: https://maincomms-sales-app.streamlit.app/
         run: |
-          cat > wake.js <<'EOF'
-          const { chromium } = require('playwright');
-          (async () => {
-            const browser = await chromium.launch();
-            const page = await browser.newPage();
-            await page.goto(process.env.APP_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
-            await page.waitForTimeout(5000);
-            const btn = page.getByRole('button', { name: /get this app back up/i });
-            if (await btn.count()) {
-              console.log('App was asleep - waking it up');
-              await btn.first().click();
-              await page.waitForTimeout(60000);
-            } else {
-              console.log('App is awake - visit registered');
-              await page.waitForTimeout(15000);
-            }
-            await browser.close();
-          })();
+          python - <<'EOF'
+          import os
+          from playwright.sync_api import sync_playwright
+
+          url = os.environ["APP_URL"]
+          wake_text = "Yes, get this app back up"
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page()
+              page.goto(url, wait_until="domcontentloaded", timeout=90000)
+              page.wait_for_timeout(10000)
+
+              clicked = False
+              for frame in page.frames:
+                  btn = frame.get_by_text(wake_text)
+                  if btn.count() > 0:
+                      print("App was asleep - clicking the wake-up button")
+                      btn.first.click()
+                      clicked = True
+                      break
+
+              if clicked:
+                  page.wait_for_timeout(90000)  # give it time to boot
+              else:
+                  print("App is already awake")
+
+              page.wait_for_timeout(20000)  # stay on the page so it counts as a visit
+              print("Page title:", page.title())
+              browser.close()
           EOF
-          node wake.js
+
+      # GitHub pauses scheduled workflows after 60 days with no repo activity.
+      # This step stops that from happening (no commits made).
+      - uses: liskin/gh-workflow-keepalive@v1
