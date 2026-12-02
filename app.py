@@ -357,8 +357,96 @@ def render_html(markup: str, target=None) -> None:
     (target or st).markdown(flat, unsafe_allow_html=True)
 
 
+
+# Light mode: the same design on a white page, for anyone who finds the dark screen hard to read.
+# Variables are set on <body> so they beat the dark ones on :root; the few fixed dark colours are overridden below.
+LIGHT_CSS = """
+<style>
+body {
+  --bg: #F4F6FA; --surface: #FFFFFF; --surface-2: #F3F5F9; --surface-3: #E8ECF3;
+  --border: rgba(15, 23, 42, 0.11); --border-strong: rgba(15, 23, 42, 0.20);
+  --text: #111827; --muted: #4B5563; --faint: #6B7280;
+  --accent: #1F6FD1; --accent-2: #0E8FB5; --accent-soft: rgba(31, 111, 209, 0.10);
+  --good: #047857; --warn: #A16207; --risk: #C2410C; --bad: #DC2626;
+  color-scheme: light;
+}
+body .stApp { background: radial-gradient(1200px 500px at 85% -10%, rgba(92,214,245,.12), transparent 60%),
+  radial-gradient(900px 500px at 10% -20%, rgba(47,143,240,.08), transparent 60%), var(--bg) !important; color: var(--text); }
+body [data-testid="stSidebar"] { background: #FFFFFF !important; }
+body [data-testid="stHeader"] { background: transparent !important; }
+body .st-key-card-left, body .st-key-card-select, body .st-key-card-right, body .st-key-card-login, body .st-key-card-queue,
+body .st-key-card-call-now, body .st-key-card-call-list, body .st-key-card-call-empty,
+body .st-key-card-act-chart, body .st-key-card-act-table, body .st-key-card-act-empty,
+body div[class*="st-key-card-sh"], body .lo-kpi, body .cl-kpi, body .sh-kpi {
+  background: #FFFFFF !important; box-shadow: 0 1px 2px rgba(15,23,42,.05), 0 12px 28px -18px rgba(15,23,42,.22) !important; }
+body .stButton > button:hover, body .stDownloadButton > button:hover, body .stFormSubmitButton > button:not([kind="primary"]):hover { color: var(--accent) !important; }
+body .pe-chip.accent, body .pe-hook .h { color: var(--accent) !important; }
+/* Streamlit's own pieces, which take their colours from the dark theme */
+body [data-testid="stMarkdownContainer"], body [data-testid="stText"], body .stRadio label, body .stCheckbox label,
+body [data-testid="stExpander"] summary, body [data-testid="stExpander"] summary p, body button[role="tab"] p,
+body [data-testid="stMetricValue"], body [data-testid="stMetricLabel"] p, body [data-testid="stWidgetLabel"] { color: var(--text); }
+body [data-baseweb="select"] div, body [data-baseweb="select"] input, body [data-baseweb="input"] input,
+body [data-baseweb="textarea"] textarea, body [data-testid="stNumberInput"] input, body [data-testid="stDateInput"] input,
+body [data-testid="stTimeInput"] input { color: var(--text) !important; -webkit-text-fill-color: var(--text) !important; }
+body [data-baseweb="select"] [data-baseweb="tag"] div, body [data-baseweb="select"] [data-baseweb="tag"] span { color: #fff !important; -webkit-text-fill-color: #fff !important; }
+body [data-testid="stNumberInput"] button { background: var(--surface-2) !important; color: var(--text) !important; }
+body [data-testid="stExpander"] details { background: var(--surface) !important; border-color: var(--border) !important; }
+body [data-baseweb="popover"] > div, body [data-baseweb="popover"] ul, body [data-baseweb="menu"], body [data-testid="stPopoverBody"],
+body [data-baseweb="calendar"], body [data-baseweb="calendar"] > div { background: #FFFFFF !important; color: var(--text) !important; }
+body [data-baseweb="popover"] li, body [data-baseweb="popover"] li *, body [data-baseweb="calendar"] div,
+body [data-testid="stPopoverBody"] * { color: var(--text); }
+body [data-baseweb="popover"] li:hover, body [data-baseweb="popover"] li[aria-selected="true"] { background: var(--surface-3) !important; }
+body [data-baseweb="calendar"] [aria-selected="true"] div { color: #fff !important; }
+body [data-testid="stTooltipContent"] { background: #FFFFFF !important; color: var(--text) !important; }
+/* Newer Streamlit: text boxes, drop-downs and pickers (the box is whichever div holds the input) */
+body .stApp div[role="group"]:has(input), body .stApp div:has(> input[data-rac]), body .stApp div:has(> input[data-testid]),
+body .stApp div:has(> textarea), body [data-testid="stTextInputRootElement"] {
+  background-color: #FFFFFF !important; }
+body .stApp div[role="group"]:has(input), body [data-testid="stTextInputRootElement"], body .stApp div:has(> textarea) {
+  border-color: var(--border-strong) !important; }
+body .stApp [data-testid="stMultiSelectTagsContainer"] { background-color: transparent !important; }
+body .stApp input, body .stApp textarea { color: var(--text) !important; -webkit-text-fill-color: var(--text) !important; }
+body .stApp input::placeholder, body .stApp textarea::placeholder { color: var(--faint) !important; -webkit-text-fill-color: var(--faint) !important; }
+body .stApp div[role="group"] button, body .stApp div[role="group"] svg, body [data-testid="stTextInputRootElement"] button { color: var(--muted) !important; }
+body [role="listbox"], body [role="dialog"], body [data-testid="stPopoverBody"] { background: #FFFFFF !important; color: var(--text) !important; }
+body [role="option"], body [role="option"] * { color: var(--text) !important; }
+body [role="option"][data-focused], body [role="option"]:hover, body [role="option"][aria-selected="true"] { background: var(--surface-3) !important; }
+body [data-testid="stRadioOption"]:not([data-selected]) > div > div:first-child { background: #FFFFFF !important;
+  border: 1.5px solid var(--border-strong) !important; }
+body [data-testid="stCheckbox"]:not([data-selected]) label > div:first-of-type { background: #FFFFFF !important;
+  border: 1.5px solid var(--border-strong) !important; }
+body [data-testid="stExpander"] summary { background: var(--surface-2) !important; color: var(--text) !important; }
+body [data-testid$="InputField"] { background: #FFFFFF !important; border-color: var(--border-strong) !important; }
+body [data-testid$="InputField"] [role="spinbutton"], body [data-testid$="InputField"] span { color: var(--text) !important; }
+body [data-testid$="InputField"] svg, body [data-testid$="InputField"] button { color: var(--muted) !important; }
+body [data-testid="stAlert"] p { color: var(--text) !important; }
+/* Tables and the map are drawn in the dark theme: flip them light */
+body [data-testid="stDataFrame"] {
+  filter: invert(0.93) hue-rotate(180deg) saturate(1.2); }
+body .gdg-overlay-editor, body #portal .gdg-style, body [data-testid="stDataFrameTooltipContent"] {
+  filter: invert(0.93) hue-rotate(180deg); }
+</style>
+"""
+
+
+def light_mode() -> bool:
+    if "ui_light" in st.session_state:
+        return bool(st.session_state["ui_light"])
+    return st.query_params.get("theme") == "light"  # Sign-in page, before the switch exists
+
+
+def chart_ink(kind: str = "text") -> str:
+    """Chart label colours that read on the current background."""
+    light = light_mode()
+    return {"text": "#111827" if light else "#E7EAF3", "muted": "#4B5563" if light else "#8C98B0",
+            "grid": "#E5E7EB" if light else "#1F2A40", "domain": "#CBD5E1" if light else "#2A3550",
+            "bar": "#1F6FD1" if light else "#2F8FF0"}[kind]
+
+
 def inject_css() -> None:
     st.markdown(APP_CSS, unsafe_allow_html=True)
+    if light_mode():
+        st.markdown(LIGHT_CSS, unsafe_allow_html=True)
 
 
 def chip(text: str, tone: str = "") -> str:
@@ -4652,10 +4740,10 @@ class ZohoCRM:
         if fields:
             self._row_result(self._request("PUT", "/crm/v8/Leads", json={"data": [dict(fields, id=record_id)]}))
 
-    def add_note(self, record_id: str, title: str, content: str) -> None:
+    def add_note(self, record_id: str, title: str, content: str, module: str = "Leads") -> None:
         note = {"Note_Title": title, "Note_Content": content,
-                "Parent_Id": {"module": {"api_name": "Leads"}, "id": record_id}}
-        self._row_result(self._request("POST", f"/crm/v8/Leads/{record_id}/Notes", json={"data": [note]}))
+                "Parent_Id": {"module": {"api_name": module}, "id": record_id}}
+        self._row_result(self._request("POST", f"/crm/v8/{module}/{record_id}/Notes", json={"data": [note]}))
 
     def record_tags(self, module: str, record_id: str) -> List[str]:
         body = self._request("GET", f"/crm/v8/{module}/{record_id}", params={"fields": "Tag"}) or {}
@@ -5507,6 +5595,8 @@ st.set_page_config(
     page_icon=logo_icon(),
     layout="wide",
 )
+if "ui_light" not in st.session_state:
+    st.session_state["ui_light"] = st.query_params.get("theme") == "light"
 inject_css()
 
 for _k, _v in {"stat_searches": 0, "stat_firms": 0, "stat_dossiers": 0}.items():
@@ -5965,6 +6055,14 @@ for _vk, (_vbase, _vcrm) in list(st.session_state.get("custom_verticals", {}).it
 
 # ---------------- Sidebar ----------------
 with st.sidebar:
+    if st.toggle("☀️ Light mode", key="ui_light", help="A white background, for anyone who finds the dark screen hard to"
+                 " read. It's remembered in the web address, so bookmark it to keep it."):
+        if st.query_params.get("theme") != "light":
+            st.query_params["theme"] = "light"
+            st.rerun()
+    elif st.query_params.get("theme") == "light":
+        del st.query_params["theme"]
+        st.rerun()
     render_html(
         f'<div style="padding:4px 2px 2px 2px">{logo_full(190)}</div>'
         f'<div class="pe-brand" style="padding-top:6px"><div><div class="n">{APP_NAME}</div><div class="s">{APP_TAGLINE}</div></div></div>'
@@ -5977,10 +6075,12 @@ with st.sidebar:
             st.session_state["view"] = st.session_state["w_view"] = st.session_state.pop("_goto_view")
         if "view" not in st.session_state:
             st.session_state["view"] = st.query_params.get("view") if st.query_params.get("view") in (
-                "customers", "caller", "callbacks", "pipeline", "local", "overview", "prospect", "activity", "zoho") else "caller"
+                "customers", "caller", "callbacks", "pipeline", "local", "overview", "prospect", "activity", "map", "deals",
+                "dashboard", "zoho") else "caller"
         _n_to_call = 0
         _views = {"caller": "📞  Caller", "callbacks": "🗓  Call-backs", "customers": "📇  Customers",
-                  "pipeline": "💼  Pipeline", "overview": "📈  Overview", "local": "📍  Local hit list",
+                  "pipeline": "💼  Pipeline", "deals": "💷  Sold deals", "dashboard": "📊  Dashboard", "overview": "📈  Overview",
+                  "local": "📍  Local hit list", "map": "🗺️  CRM Map",
                   "prospect": "🎯  Prospecting", "activity": "✉️  Email activity", "zoho": "🔄  Zoho sync"}
         if st.session_state["view"] not in _views:
             st.session_state["view"] = "caller"
@@ -6525,9 +6625,9 @@ def render_activity_page(title_html: str, colour: str, events: List[Dict[str, An
                 alt.Chart(daily).mark_bar(color=colour, cornerRadiusTopLeft=4, cornerRadiusTopRight=4, size=26)
                 .encode(
                     x=alt.X("Label:N", sort=list(daily["Label"]), title=None,
-                            axis=alt.Axis(labelAngle=0, labelColor="#8C98B0", domainColor="#2A3550", ticks=False)),
+                            axis=alt.Axis(labelAngle=0, labelColor=chart_ink("muted"), domainColor=chart_ink("domain"), ticks=False)),
                     y=alt.Y("Emails:Q", title=None,
-                            axis=alt.Axis(labelColor="#8C98B0", gridColor="#1F2A40", domain=False, ticks=False, tickMinStep=1)),
+                            axis=alt.Axis(labelColor=chart_ink("muted"), gridColor=chart_ink("grid"), domain=False, ticks=False, tickMinStep=1)),
                     tooltip=[alt.Tooltip("Label:N", title="Day"), alt.Tooltip("Emails:Q")],
                 )
                 .properties(height=220, background="transparent").configure_view(strokeWidth=0)
@@ -7810,7 +7910,7 @@ def notsold_record(row: Dict[str, Any], source: str, stamp: str) -> Optional[Dic
            "phone": phone if not phone.startswith("07") else "", "mobile": phone if phone.startswith("07") else "",
            "postcode": g("PostCode").upper(), "credit_rating": _int(row.get("CreditRating")),
            "incorporated": _iso(row.get("IncorporationDate")), "campaign": g("CampaignGenerated"),
-           "status": status, "next_action": now_uk().date().isoformat() if status == "Call back" else "",
+           "status": status, "next_action": "",  # No date: an old sheet's "callback" isn't a promise to ring today
            "tags": tags, "calls": calls, "source": source, "created_at": stamp}
     rec["sector"] = guess_sector(rec["company"])
     return {k: v for k, v in rec.items() if v not in ("", None) or k in ("calls", "tags")}
@@ -7975,6 +8075,14 @@ def log_outcome(rid: str, outcome: str, notes: str = "", next_action: Optional[d
         if appt:
             body += f"\nAppointment: {fmt_when(str(appt.get('at') or ''))}"
         zoho_push_or_queue(rec, f"{APP_NAME}: {outcome}", body, list((fields or {}).keys()))
+    elif appt and zoho_appt_on():  # Added by hand, not in Zoho yet: becomes a new Maincomms lead
+        ok, msg = zoho_send_appt(rec, rec["appointments"][-1], notes)
+        if not ok:
+            rec["zoho_pending"] = (rec.get("zoho_pending") or []) + [
+                {"appt": rec["appointments"][-1], "notes": notes.strip(), "error": msg}]
+        st.session_state["sh_flash_zoho"] = (f"✅ {esc(msg)}" if ok else
+                                             f"⚠️ Not sent to Zoho yet ({esc(msg)}). It's saved here and will try again:"
+                                             " look for 'Send to Zoho' at the top of the page.")
     crm_save({rid: rec}, f"{outcome}: {rec_label(rec)}")
 
 
@@ -8062,6 +8170,9 @@ def kpis(items: List[Tuple[str, str, str, str]], n: int = 4) -> None:
 
 def flash(key: str = "sh_flash") -> None:
     msg = st.session_state.pop(key, None)
+    extra = st.session_state.pop("sh_flash_zoho", None) if key == "sh_flash" else None
+    if extra:
+        msg = (msg + "<br/>" if msg else "") + extra
     if msg:
         render_html(f'<div class="sh-flash">{msg}</div>')
 
@@ -8153,8 +8264,8 @@ def history_html(r: Dict[str, Any], n: int = 6) -> str:
 def deal_inputs(prefix: str, rec: Dict[str, Any]) -> Dict[str, Any]:
     d = rec.get("deal") or {}
     c1, c2, c3 = st.columns(3)
-    mrr = c1.number_input("Monthly value (£)", min_value=0.0, step=5.0, value=float(to_num(d.get("mrr"))),
-                          key=f"{prefix}_mrr")
+    mrr = c1.number_input("Monthly service (£)", min_value=0.0, step=5.0, value=float(to_num(d.get("mrr"))),
+                          key=f"{prefix}_mrr", help="The customer's average monthly service charges")
     one = c2.number_input("One-off value (£)", min_value=0.0, step=50.0, value=float(to_num(d.get("one_off"))),
                           key=f"{prefix}_one")
     t0 = int(to_num(d.get("term")) or 36)
@@ -8166,8 +8277,9 @@ def deal_inputs(prefix: str, rec: Dict[str, Any]) -> Dict[str, Any]:
     inst = c5.date_input("Install date", value=to_date(d.get("install_date")), format="DD/MM/YYYY", key=f"{prefix}_inst")
     rep = rep_picker(c6, "Sold by", key=f"{prefix}_rep", value=d.get("won_by") or "")
     st.caption(f"Total contract value: **{money(mrr * term + one)}** ({money(mrr)} × {term} months + {money(one)}).")
+    extra = deal_extra_inputs(prefix, rec)
     return {"mrr": mrr, "one_off": one, "term": int(term), "won_at": won.isoformat(),
-            "install_date": inst.isoformat() if inst else "", "won_by": rep}
+            "install_date": inst.isoformat() if inst else "", "won_by": rep, **extra}
 
 
 def goto_view(view: str) -> None:
@@ -8561,8 +8673,15 @@ def render_caller_page() -> None:
                            "Everyone due has been called. Change 'Who to call', or upload more customers.")
         return
     ss["caller_rid"] = rid
-    r = data[rid]
+    r = caller_ch_check(rid) or data[rid]
     pos = order.index(rid) + 1 if rid in order else 0
+    if r.get("trading_ok") is False:
+        k1, k2 = st.columns([3, 1])
+        k1.error(f"🏛 Companies House says {rec_label(r)} is **{r.get('company_status') or 'no longer trading'}**."
+                 " Worth skipping: they're left out of the call list from now on.")
+        if k2.button("⏭ Skip to the next one", key=f"ca_chskip_{rid}", type="primary", **FULL_WIDTH):
+            ss["caller_rid"] = None
+            st.rerun()
     left, right = st.columns([1.25, 1], gap="large")
     with left:
         with st.container(key="card-sh-now"):
@@ -8763,6 +8882,10 @@ def render_local_page() -> None:
         if not area:
             st.caption("Type an area, or book an appointment in the Caller and press 'Fill the diary'.")
             return
+        if st.button(f"🗺️ See {area} on the CRM Map", key="local_open_map"):
+            ss["map_area_in"] = area
+            goto_view("map")
+            st.rerun()
         near = []
         appts = []
         for r in data.values():
@@ -8806,8 +8929,9 @@ def render_local_page() -> None:
                 st.rerun()
         else:
             st.caption("Nobody else on your list in this area yet: find new local firms below.")
+    render_local_map(area, near, appts)
     with st.container(key="card-sh-new"):
-        section_header("03", "New local firms", "Live from Companies House. Add the ones you like to the list, then call.")
+        section_header("05" if st.session_state.get("lo_map_rid") else "04", "New local firms", "Live from Companies House. Add the ones you like to the list, then call.")
         n1, n2, n3 = st.columns([1.2, 1.4, 0.8])
         town_guess = next((r.get("town") for r in data.values() if isinstance(r, dict) and r.get("town") and area_match(r, area)), "")
         where = n1.text_input("Town or postcode for the search", value=town_guess or area, key=f"lo_where_{area}")
@@ -8872,6 +8996,340 @@ def render_local_page() -> None:
                 st.caption("Tick firms, then add them. Enriched firms with a phone number join the Caller straight away.")
             else:
                 st.caption("Everything found is already on your list. Try another sector.")
+
+
+# ---------------- 🗺️ CRM Map ----------------
+GEO_STORE = SentLog("GITHUB_GEO_PATH", "geo.json", ".sales_hub_geo.json", compact=True)
+MAP_PIN_COLOURS = {  # RGB per status: open work bright, closed work dim
+    "New": (59, 130, 246), "No answer": (148, 163, 184), "Call back": (245, 158, 11),
+    "Appointment": (34, 197, 94), "Quoted": (20, 184, 166), "Won": (168, 85, 247), "Installed": (168, 85, 247),
+    "Lost": (100, 116, 139), "Not interested": (100, 116, 139), "Do not call": (239, 68, 68),
+    "Bad number": (239, 68, 68),
+}
+MAP_MAX_PINS = 15000
+MAP_AUTO_LOCATE = 1500  # Postcodes looked up without asking; more than this waits for a button press
+
+
+@st.cache_resource(show_spinner=False)
+def _geo_cache() -> Dict[str, Any]:
+    """Shared by every session: {POSTCODE: [lat, lon, exact?] or [] when postcodes.io doesn't know it}."""
+    return {"pcs": None}
+
+
+def geo_all() -> Dict[str, Any]:
+    c = _geo_cache()
+    if c["pcs"] is None:
+        c["pcs"] = GEO_STORE.load()
+    return c["pcs"]
+
+
+def geo_locate(postcodes: List[str], progress: Optional[Any] = None) -> int:
+    """Looks up postcodes on postcodes.io (100 at a time, free, no key) and saves them for everyone.
+    Ones it doesn't know (old or mistyped) fall back to the middle of their district. Returns how many were found."""
+    pcs = sorted({norm_pc(p) for p in postcodes if norm_pc(p)} - set(geo_all()))
+    if not pcs:
+        return 0
+    found: Dict[str, Any] = {}
+    for i in range(0, len(pcs), 100):
+        chunk = pcs[i:i + 100]
+        try:
+            resp = requests.post("https://api.postcodes.io/postcodes", json={"postcodes": chunk},
+                                 headers=FREE_HEADERS, timeout=20)
+            rows = (resp.json().get("result") or []) if resp.status_code == 200 else []
+        except (requests.exceptions.RequestException, ValueError):
+            rows = []
+        if not rows:
+            continue  # Try these again next time rather than marking them unknown
+        for row in rows:
+            res = row.get("result") or {}
+            q = norm_pc(row.get("query") or "")
+            if res.get("latitude") is not None:
+                found[q] = [round(res["latitude"], 5), round(res["longitude"], 5), 1]
+            else:
+                found[q] = []
+        if progress is not None:
+            progress.progress(min(1.0, (i + 100) / len(pcs)), text=f"Finding postcodes on the map… {min(i + 100, len(pcs)):,} of {len(pcs):,}")
+    outcodes: Dict[str, Optional[List[float]]] = {}
+    for q, v in found.items():
+        if v:
+            continue
+        oc = pc_district(q)
+        if oc and oc not in outcodes:
+            data = _free_get_json(f"https://api.postcodes.io/outcodes/{oc}")
+            res = (data or {}).get("result") or {}
+            outcodes[oc] = [round(res["latitude"], 5), round(res["longitude"], 5), 0] if res.get("latitude") else None
+        if oc and outcodes.get(oc):
+            found[q] = outcodes[oc]
+    if not found:
+        return 0
+    geo_all().update(found)
+    try:
+        _geo_cache()["pcs"] = GEO_STORE.apply(found, f"Map: located {len(found)} postcode(s)") or geo_all()
+    except Exception as exc:
+        st.session_state["crm_error"] = f"Couldn't save map locations to GitHub ({exc}). They'll be looked up again later."
+    return sum(1 for v in found.values() if v)
+
+
+def _pin_spot(rid: str, lat: float, lon: float) -> Tuple[float, float]:
+    """Firms sharing a postcode sit on the same spot: nudge each one a little (same nudge every time) so each can be clicked."""
+    h = int(hashlib.md5(rid.encode()).hexdigest()[:8], 16)
+    return lat + ((h & 0xFFFF) / 0xFFFF - 0.5) * 0.0012, lon + ((h >> 16) / 0xFFFF - 0.5) * 0.002
+
+
+def _km(a: Tuple[float, float], b: Tuple[float, float]) -> float:
+    import math
+    la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 6371 * 2 * math.asin(min(1.0, math.sqrt(h)))
+
+
+def _map_view(points: List[Tuple[float, float]]) -> Dict[str, float]:
+    """Centre and zoom that fit these points."""
+    import math
+    if not points:
+        return {"latitude": 50.9, "longitude": -1.3, "zoom": 8}  # South coast (SO, PO, BH, GU)
+    lats, lons = [p[0] for p in points], [p[1] for p in points]
+    span = max(max(lons) - min(lons), (max(lats) - min(lats)) * 1.7, 0.01)
+    zoom = max(5.5, min(14.0, math.log2(360 / span) - 0.6))
+    return {"latitude": round((max(lats) + min(lats)) / 2, 3), "longitude": round((max(lons) + min(lons)) / 2, 3),
+            "zoom": round(zoom, 1)}
+
+
+def _map_quick_outcomes(rid: str, r: Dict[str, Any]) -> None:
+    """The Caller's one-click outcomes, right under the map. The card stays open so you see the pin change."""
+    ss = st.session_state
+    today = now_uk().date()
+    nwd = next_working_day(today)
+    notes = st.text_area("Call notes", key=f"mp_notes_{rid}", height=70, placeholder="What did they say?")
+
+    def done(outcome: str, msg: str, **kw: Any) -> None:
+        log_outcome(rid, outcome, notes, **kw)
+        ss["sh_flash"] = msg
+        st.rerun()
+
+    o1, o2, o3 = st.columns(3)
+    if o1.button("📵 No answer", key=f"mp_na_{rid}", **FULL_WIDTH, help=f"Try again {nwd.strftime('%a %d %b')}"):
+        done("No answer", f"📵 No answer from {esc(rec_label(r))}: back on the list {nwd.strftime('%a %d %b')}.",
+             next_action=nwd, status="No answer" if r.get("status") in (None, "", "New", "No answer") else None)
+    if o2.button("🔁 Tomorrow", key=f"mp_cb1_{rid}", **FULL_WIDTH, help=f"Call back {nwd.strftime('%a %d %b')}"):
+        done("Call back", f"🔁 Call back {esc(rec_label(r))} on {nwd.strftime('%a %d %b')}.",
+             next_action=nwd, status="Call back")
+    nxt_week = today + timedelta(days=(7 - today.weekday()) or 7)
+    if o3.button("🔁 Next week", key=f"mp_cb7_{rid}", **FULL_WIDTH, help=f"Call back {nxt_week.strftime('%a %d %b')}"):
+        done("Call back", f"🔁 Call back {esc(rec_label(r))} on {nxt_week.strftime('%a %d %b')}.",
+             next_action=nxt_week, status="Call back")
+    with st.expander("📅 Book an appointment"):
+        ap1, ap2, ap3 = st.columns([1, 0.8, 1])
+        ap_date = ap1.date_input("Date", value=next_working_day(today, 2), min_value=today, format="DD/MM/YYYY",
+                                 key=f"mp_apd_{rid}")
+        ap_time = ap2.time_input("Time", value=dt_time(10, 0), step=900, key=f"mp_apt_{rid}")
+        ap_kind = ap3.selectbox("Type", ["On site visit", "Phone call", "Video call", "At our office"], key=f"mp_apk_{rid}")
+        aw1, aw2 = st.columns(2)
+        ap_with = aw1.text_input("Meeting with", value=r.get("contact") or "", key=f"mp_apw_{rid}")
+        ap_rep = rep_picker(aw2, "Sales rep going", key=f"mp_aprep_{rid}")
+        if st.button("📅 Appointment booked", key=f"mp_ap_{rid}", type="primary", **FULL_WIDTH):
+            at = datetime.combine(ap_date, ap_time).replace(tzinfo=UK_TZ).isoformat(timespec="minutes")
+            done("Appointment booked", f"📅 Booked: {esc(rec_label(r))}, {ap_date.strftime('%a %d %b')} at"
+                 f" {ap_time.strftime('%H:%M')} ({esc(ap_kind.lower())}). Pins nearby are worth a call.",
+                 next_action=ap_date, status="Appointment",
+                 appt={"at": at, "kind": ap_kind, "with": ap_with.strip(), "notes": notes.strip(), "rep": ap_rep})
+    x1, x2, x3 = st.columns(3)
+    if x1.button("👎 Not interested", key=f"mp_ni_{rid}", **FULL_WIDTH):
+        done("Not interested", f"👎 {esc(rec_label(r))} marked not interested.", status="Not interested", clear_next=True)
+    if x2.button("☎️ Wrong number", key=f"mp_bad_{rid}", **FULL_WIDTH):
+        done("Wrong number", f"☎️ {esc(rec_label(r))} marked as a bad number.", status="Bad number", clear_next=True)
+    if x3.button("🚫 Do not call", key=f"mp_dnc_{rid}", **FULL_WIDTH, help="They asked not to be called again"):
+        done("Do not call", f"🚫 {esc(rec_label(r))} won't be called again.", status="Do not call", clear_next=True)
+
+
+def _map_pins(records: List[Dict[str, Any]], geo: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], int, int]:
+    """(pins, how many have no known postcode, how many sit in the middle of their district)."""
+    pins, no_pc, approx = [], 0, 0
+    for r in records:
+        g = geo.get(norm_pc(r.get("postcode") or ""))
+        if not g:
+            no_pc += 1
+            continue
+        approx += 0 if g[2] else 1
+        lat, lon = _pin_spot(r["id"], g[0], g[1])
+        st_ = r.get("status") or "New"
+        lc = last_call(r) or {}
+        pins.append({"rid": r["id"], "lat": lat, "lon": lon, "name": rec_label(r), "status": st_,
+                     "pc": r.get("postcode") or "", "phone": r.get("phone") or r.get("mobile") or "",
+                     "last": (lc.get("at") or "")[:10] or "never",
+                     "colour": list(MAP_PIN_COLOURS.get(st_, (148, 163, 184))) + [215]})
+    return pins, no_pc, approx
+
+
+def _map_locate_missing(records: List[Dict[str, Any]], key: str) -> Dict[str, Any]:
+    """Puts any new postcodes on the map (a button first when there are lots), and returns the locations."""
+    missing = sorted({norm_pc(r.get("postcode") or "") for r in records if norm_pc(r.get("postcode") or "")} - set(geo_all()))
+    if missing:
+        if len(missing) <= MAP_AUTO_LOCATE:
+            bar = st.progress(0.0, text="Finding postcodes on the map…")
+            geo_locate(missing, bar)
+            bar.empty()
+        else:
+            st.info(f"📍 {len(missing):,} postcodes haven't been put on the map yet. It's a one-off: once found, they're"
+                    " saved for everyone. Takes about a minute per 10,000.")
+            if st.button(f"📍 Find all {len(missing):,} postcodes", type="primary", key=key):
+                bar = st.progress(0.0, text="Finding postcodes on the map…")
+                geo_locate(missing, bar)
+                st.rerun()
+    return geo_all()
+
+
+def _map_draw(pins: List[Dict[str, Any]], view: Dict[str, float], key: str, sel_key: str, height: int = 560) -> None:
+    """Draws the pins with a colour key. A clicked pin's id goes in session_state[sel_key]."""
+    ss = st.session_state
+    render_html('<div class="pe-chips">' + "".join(
+        f'<span class="pe-chip" style="border-color:rgb{MAP_PIN_COLOURS[s]};color:rgb{MAP_PIN_COLOURS[s]}">● {esc(s)}'
+        f' ({sum(1 for p in pins if p["status"] == s):,})</span>'
+        for s in PIPELINE if any(p["status"] == s for p in pins)) + "</div>")
+    import pydeck as pdk
+    layer = pdk.Layer("ScatterplotLayer", data=pins, id="crm-pins", get_position=["lon", "lat"],
+                      get_fill_color="colour", get_line_color=[15, 23, 42, 200], stroked=True,
+                      line_width_min_pixels=1, get_radius=60, radius_min_pixels=5, radius_max_pixels=14,
+                      pickable=True, auto_highlight=True)
+    deck = pdk.Deck(layers=[layer], initial_view_state=pdk.ViewState(**view, pitch=0),
+                    tooltip={"html": "<b>{name}</b><br/>{status} · {pc}<br/>Last call: {last}",
+                             "style": {"fontSize": "12px"}})
+    try:
+        ev = st.pydeck_chart(deck, on_select="rerun", selection_mode="single-object", key=key, height=height)
+        objs = (((ev.selection or {}).get("objects") or {}).get("crm-pins") or []) if ev else []
+    except TypeError:  # Older Streamlit: no clicking on the map, so pick from a list instead
+        st.pydeck_chart(deck)
+        objs = []
+        pick = st.selectbox("Customer", [""] + [p["rid"] for p in pins], key=key + "_pick",
+                            format_func=lambda x: next((f'{p["name"]} · {p["pc"]}' for p in pins if p["rid"] == x), "Pick one"))
+        if pick:
+            objs = [{"rid": pick}]
+    if objs and objs[0].get("rid") != ss.get(key + "_last"):
+        ss[key + "_last"] = ss[sel_key] = objs[0].get("rid")
+
+
+def _map_call_card(rid: str, pins: List[Dict[str, Any]], geo: Dict[str, Any], num: str = "03") -> None:
+    """Call card for the clicked pin: open in the Caller, call the nearest ones, or log the outcome right here."""
+    ss = st.session_state
+    r = crm_get().get(rid)
+    if not r:
+        return
+    with st.container(key=f"card-sh-mapcard-{num}"):
+        section_header(num, "Call card", "Ring them, then log the outcome. The pin changes colour straight away.")
+        render_html(record_card_html(r))
+        c1, c2 = st.columns(2)
+        if c1.button("📞 Open in the Caller", key=f"mp_open_{rid}", type="primary", **FULL_WIDTH,
+                     help="The full call screen: notes, what you found out, quotes and deals"):
+            open_in_caller(rid)
+            st.rerun()
+        g = geo.get(norm_pc(r.get("postcode") or ""))
+        near = []
+        if g:
+            here = (g[0], g[1])
+            near = [x for _, x in sorted((_km(here, (p["lat"], p["lon"])), p["rid"]) for p in pins
+                                         if p["rid"] != rid and p["phone"] and p["status"] not in CLOSED)[:20]]
+        if c2.button(f"📍 Call this one + the {len(near)} nearest", key=f"mp_near_{rid}", **FULL_WIDTH,
+                     disabled=not near, help="A call list for one trip: this customer first, then the closest ones"):
+            ss["caller_focus"] = [rid] + near
+            open_in_caller(rid)
+            st.rerun()
+        render_html('<div class="sh-section">One click: outcome & next action</div>')
+        _map_quick_outcomes(rid, r)
+
+
+def render_local_map(area: str, near: List[Dict[str, Any]], appts: List[Tuple[Dict[str, Any], Dict[str, Any]]]) -> None:
+    """The Local hit list's area on a map: who's nearby plus anyone already booked in, clickable for the call card."""
+    ss = st.session_state
+    recs = list({r["id"]: r for r in near + [r for _, r in appts] if r.get("id")}.values())
+    with st.container(key="card-sh-localmap"):
+        section_header("03", f"{area} on the map", "Click a pin for its call card. Green pins are booked in: ring the"
+                       " ones around them.")
+        if not recs:
+            st.caption("Nobody on your list to show here yet.")
+            return
+        geo = _map_locate_missing(recs, "lo_map_locate")
+        pins, no_pc, _ = _map_pins(recs, geo)
+        if no_pc:
+            st.caption(f"{no_pc:,} not on the map: no postcode, or one the map doesn't know yet.")
+        if not pins:
+            return
+        _map_draw(pins, _map_view([(p["lat"], p["lon"]) for p in pins]), f"lo_map_{area}", "lo_map_rid", height=440)
+        if ss.get("lo_map_rid") and ss["lo_map_rid"] not in {p["rid"] for p in pins}:
+            ss["lo_map_rid"] = None  # Picked in another area
+        if ss.get("lo_map_rid") and st.button("Close the call card", key="lo_map_clear"):
+            ss["lo_map_rid"] = None
+            st.rerun()
+    if ss.get("lo_map_rid"):
+        _map_call_card(ss["lo_map_rid"], pins, geo, num="04")
+
+
+def render_map_page() -> None:
+    ss = st.session_state
+    data = crm_get()
+    now_ = now_uk()
+    sh_hero('CRM <span>map</span>', "Every customer on the list as a pin. Click one to see the call card and log the"
+            " call, or send a whole cluster to the Caller.", [], "See the patch, plan the calls")
+    flash()
+    show_crm_error()
+    if ss.get("map_area_in"):  # Sent here from the Local hit list
+        ss["map_area"] = ss.pop("map_area_in")
+    with st.container(key="card-sh-mapfilter"):
+        section_header("01", "What to show", "Narrow it down to an area, or leave it blank for the whole list.")
+        f1, f2, f3 = st.columns([1, 1.6, 1])
+        area = f1.text_input("Area", key="map_area", placeholder="e.g. CF10, NP or Bridgend").strip()
+        open_st = [s for s in PIPELINE if s not in CLOSED]
+        statuses = f2.multiselect("Status", PIPELINE, default=open_st, key="map_status")
+        when = f3.selectbox("Calls", ["Everyone", "Due a call now", "Not called yet", "Not called in 14 days"], key="map_when")
+    pool = [r for r in data.values() if isinstance(r, dict) and r.get("id") and (not area or area_match(r, area))]
+    shown = []
+    for r in pool:
+        if statuses and (r.get("status") or "New") not in statuses:
+            continue
+        lc = last_call(r)
+        if when == "Due a call now" and not due_now(r, now_):
+            continue
+        if when == "Not called yet" and lc and lc.get("by") != "Old sheet":
+            continue
+        if when == "Not called in 14 days" and lc and (_when(lc.get("at")) or datetime.min.replace(tzinfo=UK_TZ)) > now_ - timedelta(days=14):
+            continue
+        shown.append(r)
+    if GEO_STORE.last_error:
+        st.caption("⚠️ " + GEO_STORE.last_error)
+    geo = _map_locate_missing(pool, "map_locate")
+    pins, no_pc, approx = _map_pins(shown, geo)
+    capped = len(pins) > MAP_MAX_PINS
+    if capped:
+        pins = pins[:MAP_MAX_PINS]
+    # View fits the area (not the filters), so logging a call doesn't make the map jump
+    pool_pts = [tuple(geo[norm_pc(r.get("postcode") or "")][:2]) for r in pool if geo.get(norm_pc(r.get("postcode") or ""))]
+    with st.container(key="card-sh-map"):
+        section_header("02", "The map", f"{len(pins):,} pin(s). Click one for its call card. Scroll to zoom, drag to move.")
+        notes_ = []
+        if no_pc:
+            notes_.append(f"{no_pc:,} not shown: no postcode, or one the map doesn't know yet")
+        if approx:
+            notes_.append(f"{approx:,} placed in the middle of their district (postcode not recognised)")
+        if capped:
+            notes_.append(f"showing the first {MAP_MAX_PINS:,}: pick an area to see the rest")
+        if notes_:
+            st.caption(" · ".join(notes_) + ".")
+        _map_draw(pins, _map_view(pool_pts), "map_chart", "map_rid")
+        b1, b2 = st.columns(2)
+        order = {"Call back": 0, "New": 1, "No answer": 2, "Quoted": 3, "Appointment": 4}
+        callable_ = [p for p in pins if p["phone"] and p["status"] not in CLOSED]
+        if b1.button(f"📞 Call everyone on the map ({len(callable_):,})", key="map_call_all", **FULL_WIDTH,
+                     disabled=not callable_, help="Sends them to the Caller as your call list, nearest first"):
+            callable_.sort(key=lambda p: (round(p["lat"], 2), round(p["lon"], 2), order.get(p["status"], 5)))
+            ss["caller_focus"] = [p["rid"] for p in callable_]
+            open_in_caller(ss["caller_focus"][0])
+            st.rerun()
+        if b2.button("Clear the selected pin", key="map_clear", **FULL_WIDTH, disabled=not ss.get("map_rid")):
+            ss["map_rid"] = None
+            st.rerun()
+    if not ss.get("map_rid") or ss["map_rid"] not in data:
+        st.caption("👆 Click a pin to open its call card here.")
+        return
+    _map_call_card(ss["map_rid"], pins, geo)
 
 
 # ---------------- 📈 Overview (management) ----------------
@@ -8942,9 +9400,9 @@ def render_overview_page() -> None:
                 import altair as alt
                 ch = (alt.Chart(pd.DataFrame(grid)).mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3)
                       .encode(x=alt.X("Day:N", sort=[d.strftime("%a %d") for d in days], title=None,
-                                      axis=alt.Axis(labelAngle=0, labelColor="#8C98B0")),
-                              y=alt.Y("Calls:Q", title=None, axis=alt.Axis(labelColor="#8C98B0", gridColor="#1F2A40", tickMinStep=1)),
-                              color=alt.Color("Person:N", legend=alt.Legend(orient="top", title=None, labelColor="#E7EAF3")),
+                                      axis=alt.Axis(labelAngle=0, labelColor=chart_ink("muted"))),
+                              y=alt.Y("Calls:Q", title=None, axis=alt.Axis(labelColor=chart_ink("muted"), gridColor=chart_ink("grid"), tickMinStep=1)),
+                              color=alt.Color("Person:N", legend=alt.Legend(orient="top", title=None, labelColor=chart_ink("text"))),
                               tooltip=["Day", "Person", "Calls"])
                       .properties(height=230, background="transparent").configure_view(strokeWidth=0))
                 st.altair_chart(ch, **FULL_WIDTH)
@@ -8963,8 +9421,8 @@ def render_overview_page() -> None:
                 import altair as alt
                 ch2 = (alt.Chart(pd.DataFrame(rows)).mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3, color="#2F8FF0")
                        .encode(x=alt.X("Month:N", sort=[m.strftime("%b %y") for m in months], title=None,
-                                       axis=alt.Axis(labelAngle=0, labelColor="#8C98B0")),
-                               y=alt.Y("Monthly revenue:Q", title=None, axis=alt.Axis(labelColor="#8C98B0", gridColor="#1F2A40", format="~s")),
+                                       axis=alt.Axis(labelAngle=0, labelColor=chart_ink("muted"))),
+                               y=alt.Y("Monthly revenue:Q", title=None, axis=alt.Axis(labelColor=chart_ink("muted"), gridColor=chart_ink("grid"), format="~s")),
                                tooltip=["Month", alt.Tooltip("Monthly revenue:Q", format=",.0f"), "Deals"])
                        .properties(height=230, background="transparent").configure_view(strokeWidth=0))
                 st.altair_chart(ch2, **FULL_WIDTH)
@@ -9238,6 +9696,71 @@ def seg_summary(seg: Dict[str, Any]) -> str:
     return " · ".join(bits) or "Everyone"
 
 
+SEG_NEUTRAL = dict(SEG_DEFAULT, tps=TPS_OPTS[1], trading_only=False)
+SEG_WHY = [("emp", "staff size", "no staff number on record"), ("credit", "credit", "no credit rating"),
+           ("lease", "contract / lease end", "no end date known"), ("status", "status", ""),
+           ("sectors", "sector", ""), ("markets", "leased equipment", ""), ("assets", "leased asset", ""),
+           ("lines", "phone line type", ""), ("tags", "tags", ""), ("sources", "where they came from", ""),
+           ("handsets_min", "handsets", ""), ("owner", "whose", ""), ("gaps", "missing email or phone", ""),
+           ("q", "search", "")]
+
+
+def seg_explain(seg: Dict[str, Any], for_caller: bool = False) -> str:
+    """Once an area is picked: how many are in it, and what each filter takes out, so a small list makes sense."""
+    place = {k: seg.get(k) for k in ("areas", "district", "regions")}
+    if not any(place.values()):
+        return ""
+    data = crm_get()
+    today = now_uk().date()
+    base = [r for r in data.values() if isinstance(r, dict) and seg_match(r, dict(SEG_NEUTRAL, **place), today)]
+    if not base:
+        return ""
+    where = ", ".join((seg.get("areas") or []) + [x for x in [seg.get("district")] if x] + (seg.get("regions") or []))
+    out = []
+    for k, label, unknown_label in SEG_WHY:
+        if not seg.get(k) or seg.get(k) == SEG_DEFAULT.get(k):
+            continue
+        fails = [r for r in base if not seg_match(r, dict(SEG_NEUTRAL, **place, **{k: seg[k]}), today, crm_user())]
+        if not fails:
+            continue
+        if k == "emp":
+            unk = sum(1 for r in fails if emp_band(r.get("employees")) == "Unknown")
+            if unk:
+                out.append(f"{unk:,} have {unknown_label} (add 'Unknown' to Staff to include them)")
+            if len(fails) - unk:
+                out.append(f"{len(fails) - unk:,} are a different {label}")
+        elif k == "credit":
+            unk = sum(1 for r in fails if not credit_band(r.get("credit_rating")))
+            out.append(f"{len(fails):,} by {label}" + (f" ({unk:,} {unknown_label})" if unk else ""))
+        else:
+            out.append(f"{len(fails):,} by {label}")
+    if seg.get("tps", TPS_OPTS[0]) == TPS_OPTS[0]:
+        n = sum(1 for r in base if is_tps(r))
+        if n:
+            out.append(f"{n:,} TPS / CTPS registered (change under More filters)")
+    if seg.get("trading_only", True):
+        n = sum(1 for r in base if r.get("trading_ok") is False)
+        if n:
+            out.append(f"{n:,} no longer trading")
+    match = [r for r in base if seg_match(r, seg, today, crm_user())]
+    tail = ""
+    if for_caller:
+        now_ = now_uk()
+        no_phone = sum(1 for r in match if not (r.get("phone") or r.get("mobile") or r.get("ho_phone")))
+        closed = sum(1 for r in match if (r.get("status") or "New") in CLOSED)
+        later = sum(1 for r in match if (r.get("status") or "New") not in CLOSED and to_date(r.get("next_action"))
+                    and not due_now(r, now_))
+        bits = [f"{no_phone:,} have no phone number" if no_phone else "",
+                f"{closed:,} are closed (won, lost, not interested, do not call)" if closed else "",
+                f"{later:,} have a call-back booked for later" if later else ""]
+        bits = [b for b in bits if b]
+        if bits:
+            tail = " The call list then leaves out: " + ", ".join(bits) + "."
+    return (f"🔍 {len(base):,} on the list in {where} · {len(match):,} match your filters."
+            + (" Left out: " + "; ".join(out) + "." if out else "")
+            + (" (Some are left out for more than one reason.)" if len(out) > 1 else "") + tail)
+
+
 def render_segment_filters(prefix: str, show_status: bool = True, defaults: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The filter panel used on Customers and the Caller. Returns the chosen filters."""
     ss = st.session_state
@@ -9302,6 +9825,9 @@ def render_segment_filters(prefix: str, show_status: bool = True, defaults: Opti
                   help="Hides firms marked dissolved, in liquidation or administration")
         p4.toggle("Missing email or phone", key=_seg_key(prefix, "gaps"))
     seg = seg_from_state(prefix)
+    why = seg_explain(seg, for_caller=not show_status)
+    if why:
+        st.caption(why)
     with st.popover("💾 Save these filters as a group"):
         nm = st.text_input("Group name", key=f"{prefix}_gname", placeholder="e.g. Southampton 10-49 staff, lease ended")
         st.caption(seg_summary(seg))
@@ -9445,6 +9971,38 @@ def is_sat(a: Dict[str, Any]) -> bool:
 
 
 # ---------------- 🗓 Call-backs (the telesales day) ----------------
+def rang_from_hub(r: Dict[str, Any]) -> bool:
+    """Has anyone actually called them from the Hub (not just notes, edits or old-sheet history)?"""
+    return any(c.get("by") not in (None, "", "Old sheet") and c.get("outcome") not in ("Note", "Edited", "Status changed")
+               for c in calls_of(r))
+
+
+def is_import_callback(r: Dict[str, Any]) -> bool:
+    """A call-back nobody made: dated the day the record was imported, and never rung from the Hub."""
+    na = str(r.get("next_action") or "")[:10]
+    return bool(na) and na == str(r.get("created_at") or "")[:10] and r.get("source") != "Added by hand" \
+        and not rang_from_hub(r)
+
+
+def clear_callbacks(rids: List[str], note: str) -> int:
+    """Takes the call-back date off these records (they go back on the normal call list) and notes it on each."""
+    data = crm_get()
+    who, stamp = crm_user() or "Unknown", now_uk().isoformat(timespec="seconds")
+    changes = {}
+    for rid in rids:
+        r = data.get(rid)
+        if not r:
+            continue
+        rec = dict(r, next_action="", next_time="")
+        if rec.get("status") == "Call back":
+            rec["status"] = "New" if not rang_from_hub(r) else "No answer"
+        rec["calls"] = calls_of(r) + [{"at": stamp, "by": who, "outcome": "Note", "notes": note}]
+        changes[rid] = rec
+    if changes:
+        crm_save(changes, f"{note}: {len(changes)} record(s)")
+    return len(changes)
+
+
 def render_callbacks_page() -> None:
     ss = st.session_state
     data = crm_get()
@@ -9463,13 +10021,27 @@ def render_callbacks_page() -> None:
               ("🗓 Rest of this week", [r for r in open_recs if next_working_day(today) < to_date(r["next_action"]) <= week_end], "muted")]
     appts_today = sorted(((a, r) for r in data.values() if isinstance(r, dict) for a in appts_of(r)
                           if not a.get("cancelled") and str(a["at"])[:10] == today.isoformat()), key=lambda x: x[0]["at"])
-    sh_hero('Call-backs <span>&amp; today</span>', "Everyone you promised to ring, in order. Click a name to open it in"
-            " the Caller.", [(str(len(groups[0][1])), "Overdue", "active"), (str(len(groups[1][1])), "Today", ""),
+    sh_hero('Call-backs <span>&amp; today</span>', "Everyone you promised to ring, in order. Tick a name to see their"
+            " full details, call them, or take them off the list.", [(str(len(groups[0][1])), "Overdue", "active"), (str(len(groups[1][1])), "Today", ""),
                              (str(len(groups[2][1])), "Tomorrow", ""), (str(len(appts_today)), "Appointments today", "done")],
             f"{now.strftime('%A %d %B')} · {me}")
     flash()
     show_crm_error()
     st.toggle("Only my call-backs", key="cb_mine")
+    imported = [r for r in open_recs if is_import_callback(r)]
+    if imported:
+        with st.container(key="card-sh-cbclean"):
+            section_header("🧹", f"{len(imported)} call-backs came from an imported list, not a call",
+                           "Nobody's rung these yet: the date was set the day the list was uploaded. Clear them and"
+                           " they go back on the normal call list.")
+            by_day: Dict[str, int] = {}
+            for r in imported:
+                by_day[r["next_action"]] = by_day.get(r["next_action"], 0) + 1
+            st.caption(" · ".join(f"{to_date(d).strftime('%a %d %b')}: {n}" for d, n in sorted(by_day.items())))
+            if st.button(f"🧹 Clear all {len(imported)} imported call-backs", key="cb_clean", type="primary"):
+                n = clear_callbacks([r["id"] for r in imported], "Imported call-back cleared")
+                ss["sh_flash"] = f"🧹 Cleared {n} imported call-back(s). They're back on the normal call list."
+                st.rerun()
     if appts_today:
         with st.container(key="card-sh-cbap"):
             section_header("📅", "Appointments today", "Booked visits and calls")
@@ -9490,24 +10062,53 @@ def render_callbacks_page() -> None:
                                 "Contact": r.get("contact") or "", "Status": r.get("status") or "",
                                 "Last note": ((last_call(r) or {}).get("notes") or r.get("next_note") or "")[:80],
                                 "Owner": r.get("owner") or ""} for r in recs[:300]])
+            st.caption("Tick a row to see the full details, call it, or take it off the call-backs. Tick several to"
+                       " remove them together.")
             try:
-                ev = st.dataframe(df, hide_index=True, width="stretch", selection_mode="single-row", on_select="rerun",
+                ev = st.dataframe(df, hide_index=True, width="stretch", selection_mode="multi-row", on_select="rerun",
                                   key=f"cb_tbl_{gi}_{ss.get('crm_ver', 0)}", height=min(38 + 35 * len(df), 420))
             except TypeError:
-                ev = st.dataframe(df, hide_index=True, use_container_width=True, selection_mode="single-row",
+                ev = st.dataframe(df, hide_index=True, use_container_width=True, selection_mode="multi-row",
                                   on_select="rerun", key=f"cb_tbl_{gi}_{ss.get('crm_ver', 0)}")
-            rows = ev.selection.rows if ev else []
-            c1, c2 = st.columns([1, 2])
-            if rows:
-                pick = recs[rows[0]]
+            rows = [i for i in (ev.selection.rows if ev else []) if i < len(df)]
+            picked = [recs[i] for i in rows]
+            c1, c2, c3 = st.columns(3)
+            if len(picked) == 1:
+                pick = picked[0]
                 if c1.button(f"📞 Call {rec_label(pick)}", key=f"cb_go_{gi}", type="primary", **FULL_WIDTH):
                     ss["caller_rid"], ss["caller_pin"] = pick["id"], True
                     goto_view("caller")
                     st.rerun()
-            if c2.button(f"📞 Work through all {len(recs)} in the Caller", key=f"cb_all_{gi}", **FULL_WIDTH):
-                ss["caller_focus"] = [r["id"] for r in recs]
-                open_in_caller(recs[0]["id"])
-                st.rerun()
+            elif picked:
+                if c1.button(f"📞 Call these {len(picked)}", key=f"cb_gosel_{gi}", type="primary", **FULL_WIDTH):
+                    ss["caller_focus"] = [r["id"] for r in picked]
+                    open_in_caller(picked[0]["id"])
+                    st.rerun()
+            else:
+                if c1.button(f"📞 Work through all {len(recs)} in the Caller", key=f"cb_all_{gi}", **FULL_WIDTH):
+                    ss["caller_focus"] = [r["id"] for r in recs]
+                    open_in_caller(recs[0]["id"])
+                    st.rerun()
+            if picked:
+                with c2:
+                    try:
+                        pop = st.popover(f"🗑 Remove {len(picked)} from call-backs", **FULL_WIDTH)
+                    except TypeError:
+                        pop = st.popover(f"🗑 Remove {len(picked)} from call-backs")
+                with pop:
+                    st.caption("Takes the call-back date off. They stay on the customer list and go back into the"
+                               " normal call list. A note goes on each one's history.")
+                    if st.button("Yes, remove them", key=f"cb_rm_{gi}", type="primary"):
+                        n = clear_callbacks([r["id"] for r in picked], "Call-back removed")
+                        ss["sh_flash"] = f"🗑 Took {n} off the call-backs."
+                        st.rerun()
+            if len(picked) == 1:
+                det_on = ss.get("cb_detail") == picked[0]["id"]
+                if c3.button("📇 Hide details" if det_on else "📇 Full details", key=f"cb_det_{gi}", **FULL_WIDTH):
+                    ss["cb_detail"] = None if det_on else picked[0]["id"]
+                    st.rerun()
+                if det_on:
+                    render_record_editor(picked[0]["id"])
 
 
 # ---------------- 💼 Pipeline (appointments → sat → sold → installed) ----------------
@@ -9704,6 +10305,457 @@ def render_pipeline_page() -> None:
                          hide_index=True, **FULL_WIDTH)
 
 
+# ---------------- 💷 Sold deals register ----------------
+DEFAULT_ORIGINS = ["MVF", "Seed AI", "Meraki AI", "Own data", "Referral", "Existing customer", "Website", "Other"]
+DEAL_TYPES = ["Lease", "Recurring", "Lease + recurring", "Outright"]
+DEAL_STAGE_LABEL = {"Won": "Sold, awaiting install", "Installed": "Installed", "Lost": "Cancelled"}
+DEAL_LABEL_STAGE = {v: k for k, v in DEAL_STAGE_LABEL.items()}
+SETTLE_OPTS = ["", "Yes", "No", "N/A"]
+
+
+def lead_origins() -> List[str]:
+    """Where deals come from: LEAD_ORIGINS in Secrets (a list), else the defaults, plus any already used on a deal."""
+    try:
+        raw = st.secrets.get("LEAD_ORIGINS") or []
+        base = [x.strip() for x in (raw.split(",") if isinstance(raw, str) else list(raw)) if str(x).strip()]
+    except Exception:
+        base = []
+    used = [str((r.get("deal") or {}).get("origin")) for r in crm_get().values()
+            if isinstance(r, dict) and (r.get("deal") or {}).get("origin")]
+    return list(dict.fromkeys((base or DEFAULT_ORIGINS) + sorted(used, key=str.lower)))
+
+
+def guess_origin(r: Dict[str, Any], origins: List[str]) -> str:
+    """The deal's lead origin, or a best guess from where the record came from (e.g. an 'MVF November.csv' upload)."""
+    d = r.get("deal") or {}
+    if d.get("origin"):
+        return str(d["origin"])
+    src = re.sub(r"[^a-z0-9]", "", f"{r.get('source') or ''} {' '.join(r.get('tags') or [])}".lower())
+    for o in sorted(origins, key=len, reverse=True):
+        key = re.sub(r"[^a-z0-9]", "", o.lower())
+        if len(key) >= 3 and key in src and o not in ("Other",):
+            return o
+    return ""
+
+
+def deal_extra_inputs(prefix: str, rec: Dict[str, Any]) -> Dict[str, Any]:
+    """The money and admin side of a sale, for the sale forms (Caller and record editor)."""
+    d = rec.get("deal") or {}
+    origins = lead_origins()
+    o0 = guess_origin(rec, origins)
+    e1, e2 = st.columns(2)
+    origin = e1.selectbox("Lead origin", [""] + origins + ([o0] if o0 and o0 not in origins else []),
+                          index=([""] + origins + ([o0] if o0 and o0 not in origins else [])).index(o0),
+                          key=f"{prefix}_origin", format_func=lambda x: x or "Pick one")
+    kind = e2.selectbox("Lease or recurring", [""] + DEAL_TYPES,
+                        index=([""] + DEAL_TYPES).index(d.get("kind")) if d.get("kind") in DEAL_TYPES else 0,
+                        key=f"{prefix}_kind", format_func=lambda x: x or "Pick one")
+    m1, m2, m3 = st.columns(3)
+    turnover = m1.number_input("Turnover (£)", min_value=0.0, step=100.0, value=float(to_num(d.get("turnover"))),
+                               key=f"{prefix}_turn", help="The deal's turnover, e.g. the lease amount funded")
+    cash = m2.number_input("Cash in deal (£)", min_value=0.0, step=50.0, value=float(to_num(d.get("cash"))),
+                           key=f"{prefix}_cash", help="What the business keeps up front from this deal")
+    margin = m3.number_input("Margin per month (£)", min_value=0.0, step=5.0, value=float(to_num(d.get("margin_pm"))),
+                             key=f"{prefix}_mgn", help="Monthly profit on the service charges")
+    return {"origin": origin, "kind": kind, "turnover": turnover, "cash": cash, "margin_pm": margin}
+
+
+def _deal_period(choice: str, today: date) -> Tuple[Optional[date], Optional[date]]:
+    if choice == "This month":
+        return today.replace(day=1), today
+    if choice == "Last month":
+        end = today.replace(day=1) - timedelta(days=1)
+        return end.replace(day=1), end
+    if choice == "This quarter":
+        return date(today.year, 3 * ((today.month - 1) // 3) + 1, 1), today
+    if choice == "This year":
+        return date(today.year, 1, 1), today
+    if choice == "Last 12 months":
+        return today - timedelta(days=365), today
+    return None, None
+
+
+def short_money(v: float) -> str:
+    """Fits the small summary circles: £135, £4.7k, £21k, £1.2m."""
+    v = float(v or 0)
+    if v >= 999_500:
+        return f"£{v / 1e6:.1f}m".replace(".0m", "m")
+    if v >= 99_500:
+        return f"{v / 1e3:.0f}k"
+    if v >= 9_950:
+        return f"£{v / 1e3:.0f}k"
+    if v >= 1_000:
+        return f"£{v / 1e3:.1f}k".replace(".0k", "k")
+    return f"£{v:.0f}"
+
+
+def render_deals_page() -> None:
+    ss = st.session_state
+    data = crm_get()
+    today = now_uk().date()
+    if not name_gate():
+        return
+    origins = lead_origins()
+    sold_all = [r for r in data.values() if isinstance(r, dict) and r.get("status") in ("Won", "Installed", "Lost")
+                and ((r.get("deal") or {}).get("won_at") or r.get("status") != "Lost")]
+    with st.container(key="card-sh-dealsf"):
+        section_header("01", "Which deals", "Pick a period and narrow it down. Every column below can be edited.")
+        f1, f2, f3 = st.columns([1, 1, 1.3])
+        period = f1.selectbox("Sold", ["This month", "Last month", "This quarter", "This year", "Last 12 months",
+                                       "All time", "Pick dates"], index=5, key="dl_period")
+        start, end = _deal_period(period, today)
+        if period == "Pick dates":
+            rng = f1.date_input("From – to", value=(today.replace(day=1), today), format="DD/MM/YYYY", key="dl_rng")
+            start, end = (rng[0], rng[1]) if isinstance(rng, (list, tuple)) and len(rng) == 2 else (None, None)
+        stages = f2.multiselect("Status", list(DEAL_STAGE_LABEL.values()),
+                                default=["Sold, awaiting install", "Installed"], key="dl_stages")
+        todo = f3.selectbox("Show", ["Everything", "Not installed yet", "Not paid out yet", "Settlements not paid",
+                                     "Missing origin or figures"], key="dl_todo")
+        g1, g2, g3 = st.columns(3)
+        sellers = g1.multiselect("Sold by", sorted({(r.get("deal") or {}).get("won_by") or "" for r in sold_all} - {""},
+                                                   key=str.lower), key="dl_by", placeholder="Everyone")
+        origin_f = g2.multiselect("Lead origin", origins + ["Not set"], key="dl_origin", placeholder="All origins")
+        kind_f = g3.multiselect("Lease or recurring", DEAL_TYPES + ["Not set"], key="dl_kind", placeholder="All types")
+    rows = []
+    for r in sold_all:
+        d = r.get("deal") or {}
+        sold = to_date(d.get("won_at"))
+        if start and (not sold or sold < start or sold > end):
+            continue
+        if DEAL_STAGE_LABEL[r["status"]] not in stages:
+            continue
+        if sellers and (d.get("won_by") or "") not in sellers:
+            continue
+        og = guess_origin(r, origins)
+        if origin_f and (og or "Not set") not in origin_f:
+            continue
+        if kind_f and (d.get("kind") or "Not set") not in kind_f:
+            continue
+        installed = r["status"] == "Installed"
+        if todo == "Not installed yet" and (installed or r["status"] == "Lost"):
+            continue
+        if todo == "Not paid out yet" and (d.get("paid_out") or r["status"] == "Lost"):
+            continue
+        if todo == "Settlements not paid" and d.get("settled") != "No":
+            continue
+        if todo == "Missing origin or figures" and og and to_num(d.get("turnover")) and to_num(d.get("mrr")):
+            continue
+        rows.append(r)
+    rows.sort(key=lambda r: str((r.get("deal") or {}).get("won_at") or ""), reverse=True)
+
+    def _row(r: Dict[str, Any]) -> Dict[str, Any]:
+        d = r.get("deal") or {}
+        return {"_rid": r["id"], "Company": rec_label(r), "Status": DEAL_STAGE_LABEL[r["status"]],
+                "Sold date": to_date(d.get("won_at")), "Sold by": d.get("won_by") or "",
+                "Lead origin": guess_origin(r, origins), "Lease or recurring": d.get("kind") or "",
+                "Turnover £": float(to_num(d.get("turnover"))) or None, "Cash in deal £": float(to_num(d.get("cash"))) or None,
+                "Monthly service £": float(to_num(d.get("mrr"))) or None,
+                "Margin / month £": float(to_num(d.get("margin_pm"))) or None,
+                "Term (months)": int(to_num(d.get("term")) or 0) or None,
+                "Install date": to_date(d.get("install_date")), "Installed": r["status"] == "Installed",
+                "Paid out": bool(d.get("paid_out")), "Settlements paid": d.get("settled") or "",
+                "Deal notes": d.get("notes") or ""}
+
+    df = pd.DataFrame([_row(r) for r in rows]) if rows else pd.DataFrame()
+    num = lambda c: float(df[c].fillna(0).sum()) if not df.empty else 0.0  # noqa: E731
+    live = df[df["Status"] != "Cancelled"] if not df.empty else df
+    lnum = lambda c: float(live[c].fillna(0).sum()) if not live.empty else 0.0  # noqa: E731
+    sh_hero('Sold <span>deals</span>', "Every sale in one list: what it's worth, where the lead came from, and whether"
+            " it's installed, paid out and settled.",
+            [(str(len(live)), "Deals", ""), (short_money(lnum("Turnover £")), "Turnover", "active"),
+             (short_money(lnum("Cash in deal £")), "Cash in deals", "done"),
+             (short_money(lnum("Margin / month £")), "Margin / month", "")],
+            period + (f" · {len(df) - len(live)} cancelled not counted" if len(df) - len(live) else ""))
+    flash()
+    show_crm_error()
+    with st.container(key="card-sh-deals"):
+        section_header("02", "The deals", "Click any cell to change it, then press Save. Tick Installed once it's in,"
+                       " Paid out once the finance company has paid.")
+        if df.empty:
+            st.caption("No sold deals match. Deals appear here when a call or appointment is marked as sold.")
+        else:
+            ed = st.data_editor(
+                df, hide_index=True, key=f"dl_ed_{ss.get('crm_ver', 0)}", **FULL_WIDTH, height=min(60 + 35 * len(df), 620),
+                column_order=[c for c in df.columns if not c.startswith("_")], disabled=["Company"],
+                column_config={
+                    "Status": st.column_config.SelectboxColumn("Status", options=list(DEAL_STAGE_LABEL.values()), required=True),
+                    "Sold date": st.column_config.DateColumn("Sold date", format="DD/MM/YYYY"),
+                    "Sold by": st.column_config.SelectboxColumn("Sold by", options=[""] + rep_names()),
+                    "Lead origin": st.column_config.SelectboxColumn("Lead origin", options=[""] + origins),
+                    "Lease or recurring": st.column_config.SelectboxColumn("Lease or recurring", options=[""] + DEAL_TYPES),
+                    "Turnover £": st.column_config.NumberColumn("Turnover £", min_value=0, format="£%.2f"),
+                    "Cash in deal £": st.column_config.NumberColumn("Cash in deal £", min_value=0, format="£%.2f"),
+                    "Monthly service £": st.column_config.NumberColumn("Monthly service £", min_value=0, format="£%.2f",
+                                                                       help="Average monthly service charges"),
+                    "Margin / month £": st.column_config.NumberColumn("Margin / month £", min_value=0, format="£%.2f"),
+                    "Term (months)": st.column_config.SelectboxColumn("Term (months)", options=DEAL_TERMS),
+                    "Install date": st.column_config.DateColumn("Install date", format="DD/MM/YYYY"),
+                    "Installed": st.column_config.CheckboxColumn("Installed"),
+                    "Paid out": st.column_config.CheckboxColumn("Paid out"),
+                    "Settlements paid": st.column_config.SelectboxColumn("Settlements paid", options=SETTLE_OPTS),
+                    "Deal notes": st.column_config.TextColumn("Deal notes", width="large")})
+            e = ed[ed["Status"] != "Cancelled"]
+            msum = lambda c: float(e[c].fillna(0).sum())  # noqa: E731
+            st.caption(f"**{len(e)} deal(s)** · Turnover **{money(msum('Turnover £'))}** · Cash in deals "
+                       f"**{money(msum('Cash in deal £'))}** · Monthly service **{money(msum('Monthly service £'))}** · "
+                       f"Margin **{money(msum('Margin / month £'))}/month** · Average monthly service "
+                       f"**{money(msum('Monthly service £') / max(1, int(e['Monthly service £'].notna().sum())))}** · "
+                       f"{int((~e['Installed']).sum())} not installed · {int((~e['Paid out']).sum())} not paid out"
+                       f" ({money(float(e.loc[~e['Paid out'] & (e['Lease or recurring'] != 'Recurring'), 'Turnover £'].fillna(0).sum()))}"
+                       " awaiting payout) · "
+                       f"{int((e['Settlements paid'] == 'No').sum())} settlement(s) unpaid")
+            b1, b2, b3 = st.columns([1.2, 1, 1])
+            if b1.button("💾 Save changes", type="primary", key="dl_save", **FULL_WIDTH):
+                n = save_deal_rows(ed, df)
+                ss["sh_flash"] = f"💾 Updated {n} deal(s)." if n else "Nothing had changed."
+                st.rerun()
+            out = ed.drop(columns=["_rid"]).copy()
+            for c in ("Installed", "Paid out"):
+                out[c] = out[c].map({True: "Y", False: "N"})
+            b2.download_button("⬇ Excel", data=_deals_xlsx(out), file_name=f"sold_deals_{today.isoformat()}.xlsx",
+                               mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="dl_xlsx",
+                               **FULL_WIDTH)
+            b3.download_button("⬇ CSV", data=out.to_csv(index=False).encode("utf-8-sig"),
+                               file_name=f"sold_deals_{today.isoformat()}.csv", mime="text/csv", key="dl_csv", **FULL_WIDTH)
+    if not live.empty:
+        with st.container(key="card-sh-dealsby"):
+            section_header("03", "By lead origin and by seller", "Which lead sources and which people bring in the money"
+                           " (cancelled deals left out).")
+
+            def _by(col: str) -> pd.DataFrame:
+                t = live.assign(**{col: live[col].replace("", "Not set")}).groupby(col, dropna=False).agg(
+                    Deals=("Company", "count"), Turnover=("Turnover £", "sum"), Cash=("Cash in deal £", "sum"),
+                    Monthly=("Monthly service £", "sum"), Margin=("Margin / month £", "sum")).reset_index()
+                t["Avg cash / deal"] = t["Cash"] / t["Deals"]
+                return t.sort_values("Turnover", ascending=False).rename(columns={
+                    "Turnover": "Turnover £", "Cash": "Cash in deals £", "Monthly": "Monthly service £",
+                    "Margin": "Margin / month £", "Avg cash / deal": "Avg cash / deal £"})
+            money_cols = {c: st.column_config.NumberColumn(c, format="£%.0f") for c in
+                          ("Turnover £", "Cash in deals £", "Monthly service £", "Margin / month £", "Avg cash / deal £")}
+            c1, c2 = st.columns(2)
+            with c1:
+                st.dataframe(_by("Lead origin"), hide_index=True, **FULL_WIDTH, column_config=money_cols)
+            with c2:
+                st.dataframe(_by("Sold by"), hide_index=True, **FULL_WIDTH, column_config=money_cols)
+
+
+def _deals_xlsx(df: pd.DataFrame) -> bytes:
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as xw:
+        df.to_excel(xw, index=False, sheet_name="Sold deals")
+        ws = xw.sheets["Sold deals"]
+        for i, col in enumerate(df.columns, 1):
+            ws.column_dimensions[ws.cell(1, i).column_letter].width = max(12, min(40, len(col) + 4))
+            if col.endswith("£"):
+                for row in ws.iter_rows(min_row=2, min_col=i, max_col=i):
+                    for c in row:
+                        c.number_format = "£#,##0.00"
+            if col in ("Sold date", "Install date"):
+                for row in ws.iter_rows(min_row=2, min_col=i, max_col=i):
+                    for c in row:
+                        c.number_format = "DD/MM/YYYY"
+        ws.freeze_panes = "B2"
+    return buf.getvalue()
+
+
+def _cell_eq(a: Any, b: Any) -> bool:
+    na = lambda v: v is None or (not isinstance(v, (bool, str)) and pd.isna(v))  # noqa: E731
+    if na(a) or na(b):
+        return na(a) and na(b)
+    return a == b
+
+
+def save_deal_rows(ed: pd.DataFrame, old_df: pd.DataFrame) -> int:
+    """Writes edited rows back. Installed tick and Status keep each other in step."""
+    latest = crm_get()
+    who, stamp, today = crm_user(), now_uk().isoformat(timespec="seconds"), now_uk().date()
+    cols = [c for c in old_df.columns if not c.startswith("_") and c != "Company"]
+    changes: Dict[str, Dict[str, Any]] = {}
+    for (_, new), (_, old) in zip(ed.iterrows(), old_df.iterrows()):
+        same = all(_cell_eq(new[c], old[c]) for c in cols)
+        if same or new["_rid"] not in latest:
+            continue
+        rec = dict(latest[new["_rid"]])
+        d = dict(rec.get("deal") or {})
+        nv = lambda c: None if not isinstance(new[c], bool) and pd.isna(new[c]) else new[c]  # noqa: E731
+        stage = DEAL_LABEL_STAGE.get(nv("Status") or "", rec.get("status"))
+        if bool(new["Installed"]) != bool(old["Installed"]):  # The tick was changed: it wins
+            stage = "Installed" if new["Installed"] else ("Won" if stage == "Installed" else stage)
+        d.update({"won_at": nv("Sold date").isoformat() if nv("Sold date") else d.get("won_at", ""),
+                  "won_by": nv("Sold by") or "", "origin": nv("Lead origin") or "", "kind": nv("Lease or recurring") or "",
+                  "turnover": float(nv("Turnover £") or 0), "cash": float(nv("Cash in deal £") or 0),
+                  "mrr": float(nv("Monthly service £") or 0), "margin_pm": float(nv("Margin / month £") or 0),
+                  "term": int(nv("Term (months)") or 0), "notes": nv("Deal notes") or "",
+                  "install_date": nv("Install date").isoformat() if nv("Install date") else "",
+                  "settled": nv("Settlements paid") or ""})
+        if bool(new["Paid out"]) != bool(d.get("paid_out")):
+            d["paid_out"] = bool(new["Paid out"])
+            d["paid_out_at"] = today.isoformat() if new["Paid out"] else ""
+        if stage == "Installed" and not d.get("installed_at"):
+            d["installed_at"] = d.get("install_date") or today.isoformat()
+        if stage != "Installed":
+            d.pop("installed_at", None)
+        if stage != rec.get("status"):
+            rec["calls"] = calls_of(rec) + [{"at": stamp, "by": who, "outcome": "Status changed",
+                                             "notes": f"{rec.get('status')} → {stage}"}]
+        rec["status"], rec["deal"] = stage, d
+        changes[rec["id"]] = rec
+    if changes:
+        crm_save(changes, f"Sold deals: {len(changes)} updated")
+    return len(changes)
+
+
+# ---------------- 📊 Sales dashboard ----------------
+DASH_MEASURES = {"Cash in deals": "cash", "Turnover": "turnover", "Margin / month": "margin_pm",
+                 "Monthly service": "mrr", "Deals": "deals"}
+
+
+def _dash_frame(recs: List[Dict[str, Any]], origins: List[str]) -> pd.DataFrame:
+    rows = []
+    for r in recs:
+        d = r.get("deal") or {}
+        sold = to_date(d.get("won_at"))
+        if not sold:
+            continue
+        rows.append({"rid": r["id"], "Company": rec_label(r), "status": r.get("status"), "sold": sold,
+                     "month": sold.replace(day=1), "by": d.get("won_by") or "Not set",
+                     "origin": guess_origin(r, origins) or "Not set", "kind": d.get("kind") or "Not set",
+                     "turnover": float(to_num(d.get("turnover"))), "cash": float(to_num(d.get("cash"))),
+                     "mrr": float(to_num(d.get("mrr"))), "margin_pm": float(to_num(d.get("margin_pm"))), "deals": 1,
+                     "install": to_date(d.get("install_date")), "paid_out": bool(d.get("paid_out")),
+                     "settled": d.get("settled") or ""})
+    return pd.DataFrame(rows)
+
+
+def _dash_bar(df: pd.DataFrame, cat: str, measure: str, label: str, horizontal: bool = True,
+              cat_title: str = "") -> Any:
+    """One-colour bar chart with a hover tooltip. Bars are rounded at the data end only."""
+    import altair as alt
+    money_fmt = measure != "deals"
+    df = df.copy()
+    df["_v"] = df[measure].map(lambda v: f"£{v:,.0f}" if money_fmt else f"{v:,.0f}")
+    df["_cash"] = df["cash"].map(lambda v: f"£{v:,.0f}")
+    tip = [alt.Tooltip(f"{cat}:N", title=cat_title or cat),
+           alt.Tooltip("_v:N", title=label), alt.Tooltip("deals:Q", title="Deals")]
+    if measure != "cash":
+        tip.append(alt.Tooltip("_cash:N", title="Cash in deals"))
+    axis_v = alt.Axis(labelColor=chart_ink("muted"), gridColor=chart_ink("grid"), domain=False, ticks=False,
+                      labelExpr="'£' + format(datum.value, ',.0f')" if money_fmt else "format(datum.value, ',.0f')",
+                      tickMinStep=1, labelFontSize=11)
+    if horizontal:
+        n = max(1, len(df))
+        return alt.Chart(df).mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4, size=18,
+                                      color=chart_ink("bar")).encode(
+            y=alt.Y(f"{cat}:N", sort="-x", title=None,
+                    axis=alt.Axis(labelColor=chart_ink("text"), domain=False, ticks=False, labelFontSize=12, labelLimit=160)),
+            x=alt.X(f"{measure}:Q", title=None, axis=axis_v), tooltip=tip,
+        ).properties(height=max(120, 34 * n)).configure_view(stroke=None).configure(background="transparent")
+    return alt.Chart(df).mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4, color=chart_ink("bar")).encode(
+        x=alt.X(f"{cat}:O", title=None, sort=None, scale=alt.Scale(paddingInner=0.35),
+                axis=alt.Axis(labelColor=chart_ink("muted"), domainColor=chart_ink("domain"), ticks=False, labelAngle=0,
+                              labelFontSize=11)),
+        y=alt.Y(f"{measure}:Q", title=None, axis=axis_v), tooltip=tip,
+    ).properties(height=280).configure_view(stroke=None).configure(background="transparent")
+
+
+def render_dashboard_page() -> None:
+    data = crm_get()
+    today = now_uk().date()
+    origins = lead_origins()
+    all_df = _dash_frame([r for r in data.values() if isinstance(r, dict) and r.get("status") in ("Won", "Installed")],
+                         origins)
+    with st.container(key="card-sh-dashf"):
+        f1, f2, f3 = st.columns([1, 1, 1.2])
+        period = f1.selectbox("Period", ["This month", "Last month", "This quarter", "This year", "Last 12 months",
+                                         "All time"], index=4, key="db_period")
+        measure_lbl = f2.selectbox("Chart", list(DASH_MEASURES), key="db_measure",
+                                   help="What the bars measure on all three charts")
+        sellers = f3.multiselect("Sold by", sorted(all_df["by"].unique()) if not all_df.empty else [], key="db_by",
+                                 placeholder="Everyone")
+    start, end = _deal_period(period, today)
+    df = all_df
+    if not df.empty:
+        if start:
+            df = df[(df["sold"] >= start) & (df["sold"] <= end)]
+        if sellers:
+            df = df[df["by"].isin(sellers)]
+    tot = (lambda c: float(df[c].sum())) if not df.empty else (lambda c: 0.0)
+    n = len(df)
+    sh_hero('Sales <span>dashboard</span>', "Sold deals at a glance: what's coming in, where it's coming from, and"
+            " what still needs doing. Cancelled deals are left out.",
+            [], period)
+    if all_df.empty:
+        st.info("No sold deals yet. They appear here when a call or appointment is marked as sold.")
+        return
+    kpis([(money(tot("turnover")), "Turnover", f"{n} deal(s)", "#60A5FA"),
+          (money(tot("cash")), "Cash in deals", f"{money(tot('cash') / n) if n else '£0'} average per deal", "#34D399"),
+          (money(tot("margin_pm")) + "/mo", "Margin per month", f"{money(tot('margin_pm') * 12)} a year", "#FBBF24"),
+          (money(tot("mrr")) + "/mo", "Monthly service", f"{money(tot('mrr') / max(1, int((df['mrr'] > 0).sum())))} average"
+           if n else "", "#A78BFA")], 4)
+    # Admin still to do, across ALL open deals (not just this period): money waiting to land
+    open_df = all_df if not sellers else all_df[all_df["by"].isin(sellers)]
+    not_inst = open_df[open_df["status"] == "Won"]
+    late_inst = not_inst[not_inst["sold"] <= today - timedelta(days=14)]
+    # Waiting on the finance company: not paid out yet (pure recurring deals have no payout)
+    not_paid = open_df[~open_df["paid_out"] & (open_df["kind"] != "Recurring")]
+    unsettled = open_df[open_df["settled"] == "No"]
+    kpis([(f"⏳ {len(not_inst)}", "Awaiting install", f"{len(late_inst)} sold over 2 weeks ago", "#FBBF24"),
+          (f"💷 {money(float(not_paid['turnover'].sum()))}", "Awaiting payout",
+           f"{len(not_paid)} deal(s) · {money(float(not_paid['cash'].sum()))} cash in them", "#FB923C"),
+          (f"⚠️ {len(unsettled)}", "Settlements unpaid", "marked 'No' on the deal", "#F87171"),
+          (f"✅ {int((open_df['status'] == 'Installed').sum())}", "Installed", "all time", "#34D399")], 4)
+    measure = DASH_MEASURES[measure_lbl]
+    with st.container(key="card-sh-dash1"):
+        section_header("01", f"{measure_lbl} by month", "Hover over a bar for the figures. Last 12 months for the"
+                       " chosen people, whatever the period above.")
+        m0 = (today.replace(day=1) - timedelta(days=330)).replace(day=1)
+        mdf = open_df[open_df["sold"] >= m0]
+        months = pd.date_range(m0, today.replace(day=1), freq="MS")
+        bym = mdf.groupby("month")[["turnover", "cash", "mrr", "margin_pm", "deals"]].sum() if not mdf.empty else pd.DataFrame()
+        bym = bym.reindex([m.date() for m in months], fill_value=0).reset_index().rename(columns={"index": "month"})
+        bym["month"] = pd.to_datetime(bym["month"]).dt.strftime("%b %y")
+        st.altair_chart(_dash_bar(bym, "month", measure, measure_lbl, horizontal=False, cat_title="Month"), **FULL_WIDTH)
+    if df.empty:
+        st.caption(f"No deals in '{period.lower()}' for the breakdowns. Try a longer period.")
+        return
+    c1, c2 = st.columns(2, gap="medium")
+    with c1:
+        with st.container(key="card-sh-dash2"):
+            section_header("02", f"{measure_lbl} by lead origin", "Which lead sources pay best")
+            g = df.groupby("origin")[["turnover", "cash", "mrr", "margin_pm", "deals"]].sum().reset_index()
+            st.altair_chart(_dash_bar(g, "origin", measure, measure_lbl, cat_title="Lead origin"), **FULL_WIDTH)
+    with c2:
+        with st.container(key="card-sh-dash3"):
+            section_header("03", f"{measure_lbl} by seller", "Who's bringing it in")
+            g = df.groupby("by")[["turnover", "cash", "mrr", "margin_pm", "deals"]].sum().reset_index()
+            st.altair_chart(_dash_bar(g, "by", measure, measure_lbl, cat_title="Sold by"), **FULL_WIDTH)
+    with st.container(key="card-sh-dash4"):
+        section_header("04", "Needs attention", "Sold over 2 weeks ago and not installed, installed but not paid out,"
+                       " or a settlement not paid.")
+        att = []
+        for _, x in open_df.iterrows():
+            why = []
+            if x["status"] == "Won" and x["sold"] <= today - timedelta(days=14):
+                why.append(f"Not installed ({(today - x['sold']).days} days since sold)")
+            if x["status"] == "Installed" and not x["paid_out"]:
+                why.append("Installed, not paid out")
+            if x["settled"] == "No":
+                why.append("Settlement not paid")
+            if why:
+                att.append({"Company": x["Company"], "Sold": x["sold"], "Sold by": x["by"], "Turnover £": x["turnover"] or None,
+                            "Cash £": x["cash"] or None, "What's outstanding": " · ".join(why)})
+        if att:
+            st.dataframe(pd.DataFrame(att).sort_values("Sold"), hide_index=True, **FULL_WIDTH,
+                         column_config={"Sold": st.column_config.DateColumn("Sold", format="DD/MM/YYYY"),
+                                        "Turnover £": st.column_config.NumberColumn("Turnover £", format="£%.0f"),
+                                        "Cash £": st.column_config.NumberColumn("Cash £", format="£%.0f")})
+            if st.button("💷 Open the Sold deals list to update them", key="db_to_deals"):
+                goto_view("deals")
+                st.rerun()
+        else:
+            st.caption("Nothing outstanding. 👏")
+
+
 # ---------------- 📈 Funnel numbers for the Overview ----------------
 def funnel_stats(recs: List[Dict[str, Any]], start: date) -> Dict[str, Any]:
     """Booked (by the date it was booked), sat (by appointment date), sold (by sold date), installed (by install date)."""
@@ -9747,8 +10799,8 @@ def render_funnel(recs: List[Dict[str, Any]], start: date, period: str) -> None:
                 [("Booked", nb), ("Sat", ns), ("Sold", nsold), ("Installed", len(f["installed"]))])])
             ch = (alt.Chart(fd).mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4, color="#2F8FF0")
                   .encode(y=alt.Y("Stage:N", sort=["Booked", "Sat", "Sold", "Installed"], title=None,
-                                  axis=alt.Axis(labelColor="#E7EAF3")),
-                          x=alt.X("Count:Q", title=None, axis=alt.Axis(labelColor="#8C98B0", gridColor="#1F2A40", tickMinStep=1)),
+                                  axis=alt.Axis(labelColor=chart_ink("text"))),
+                          x=alt.X("Count:Q", title=None, axis=alt.Axis(labelColor=chart_ink("muted"), gridColor=chart_ink("grid"), tickMinStep=1)),
                           tooltip=["Stage", "Count"])
                   .properties(height=150, background="transparent").configure_view(strokeWidth=0))
             st.altair_chart(ch, **FULL_WIDTH)
@@ -9792,6 +10844,194 @@ def render_funnel(recs: List[Dict[str, Any]], start: date, period: str) -> None:
                              column_config=money_cfg(["Monthly £", "Contract value £"]))
             else:
                 st.caption("No sits or sales in this period.")
+
+
+# ---------------- 📅 Appointments → Zoho ----------------
+def zoho_appt_on() -> bool:
+    """On whenever Zoho is connected. Turn off with ZOHO_SEND_APPOINTMENTS = "no" in Secrets."""
+    return ZOHO.configured and _secret_value("ZOHO_SEND_APPOINTMENTS", "yes").strip().lower() not in ("no", "false", "0", "off")
+
+
+def _phone_variants(*nums: str) -> List[str]:
+    out: List[str] = []
+    for n in nums:
+        d = re.sub(r"\D", "", n or "")
+        if len(d) < 9:
+            continue
+        if d.startswith("44"):
+            d = "0" + d[2:]
+        norm = normalise_uk_phone(d) or d
+        out += [norm, d, "+44" + d[1:], "+44 " + norm[1:]]
+    return list(dict.fromkeys(out))
+
+
+def zoho_find_for(rec: Dict[str, Any]) -> Optional[Tuple[str, str, str]]:
+    """(module, id, name) of this firm in Zoho: a lead by name, email or phone, else a customer account by name."""
+    names = [n for n in dict.fromkeys([rec.get("company") or "", rec.get("trading_name") or ""]) if n.strip()]
+    conds = []
+    if names:
+        conds.append(f"Company in ({', '.join(_q(n) for n in names)})")
+    if rec.get("email"):
+        conds.append(f"Email = {_q(rec['email'])}")
+    phones = _phone_variants(rec.get("phone") or "", rec.get("mobile") or "")
+    if phones:
+        conds.append(f"Phone in ({', '.join(_q(p) for p in phones)})")
+        conds.append(f"Mobile in ({', '.join(_q(p) for p in phones)})")
+    if conds:
+        rows = ZOHO.coql(f"select Company, Lead_Status from Leads where {_either(conds)} limit 0, 5")
+        if rows:
+            return "Leads", str(rows[0].get("id")), rows[0].get("Company") or ""
+    return None  # This app only sees Maincomms leads, never customer accounts
+
+
+def zoho_appt_status() -> str:
+    """The Lead Status to use for a booked appointment: ZOHO_APPOINTMENT_STATUS in Secrets, or the best match in Zoho."""
+    opts = ZOHO.picklist(st.session_state.get("pe_lead_fields") or {}, "Lead_Status")
+    want = _secret_value("ZOHO_APPOINTMENT_STATUS", "").strip()
+    if want:
+        return want
+    return hub_status_to_zoho("Appointment") or ""
+    return next((o for o in opts if "appoint" in o.lower()), "") or next((o for o in opts if o.lower() == "contacted"), "")
+
+
+def zoho_new_lead_fields(rec: Dict[str, Any], status: str) -> Dict[str, Any]:
+    name = rec_label(rec)
+    person = (rec.get("contact") or "").split()
+    f: Dict[str, Any] = {"Company": rec.get("company") or name}
+    if len(person) >= 2:
+        f["First_Name"], f["Last_Name"] = " ".join(person[:-1]), person[-1]
+    else:
+        f["Last_Name"] = person[0] if person else name  # Zoho needs a Last Name
+    for k, api in (("role", "Designation"), ("phone", "Phone"), ("mobile", "Mobile"), ("email", "Email"),
+                   ("website", "Website"), ("address", "Street"), ("town", "City"), ("postcode", "Zip_Code")):
+        if rec.get(k):
+            f[api] = str(rec[k])
+    if lead_source_ok():
+        f["Lead_Source"] = zoho_lead_source()
+    if status:
+        f["Lead_Status"] = status
+    f["Description"] = (f"Added by the {APP_NAME} when {rec['appointments'][-1].get('booked_by') or 'a caller'} booked"
+                        f" an appointment on {now_uk().strftime('%d %b %Y')}."
+                        + (f" Company number: {rec['company_number']}." if rec.get("company_number") else ""))
+    return f
+
+
+def zoho_appt_note(rec: Dict[str, Any], appt: Dict[str, Any], notes: str) -> Tuple[str, str]:
+    when = _when(appt.get("at"))
+    title = "📅 Appointment booked" + (f": {when.strftime('%a %d %b %Y, %H:%M')}" if when else "")
+    lines = [f"When: {when.strftime('%A %d %B %Y at %H:%M') if when else appt.get('at', '')}",
+             f"Type: {appt.get('kind') or ''}", f"Meeting with: {appt.get('with') or rec.get('contact') or ''}",
+             f"Sales rep going: {appt.get('rep') or ''}", f"Booked by: {appt.get('booked_by') or ''}",
+             "Address: " + ", ".join(x for x in (rec.get("address"), rec.get("town"), rec.get("postcode")) if x),
+             f"Phone: {rec.get('phone') or rec.get('mobile') or ''}"]
+    if notes.strip():
+        lines.append(f"Call notes: {notes.strip()}")
+    lines.append(f"Booked in the {APP_NAME}.")
+    return title, "\n".join(l for l in lines if not l.endswith(": "))
+
+
+def zoho_send_appt(rec: Dict[str, Any], appt: Dict[str, Any], notes: str) -> Tuple[bool, str]:
+    """Puts a booked appointment into Zoho: updates their lead (or customer account), or creates a lead.
+    Changes rec in place (remembers the Zoho record). Returns (ok, message)."""
+    err = load_zoho_meta()
+    if err:
+        return False, err
+    try:
+        title, body = zoho_appt_note(rec, appt, notes)
+        status = zoho_appt_status()
+        module, zid = rec.get("zoho_module") or "Leads", rec.get("zoho_id")
+        what = ""
+        if not zid:
+            hit = zoho_find_for(rec)
+            if hit:
+                module, zid, _nm = hit
+        if module == "Accounts" and zid:
+            ZOHO.add_note(str(zid), title, body, module="Accounts")
+            what = "Sent to Zoho: they're already a customer, so it's a note on their account."
+        elif zid:
+            if status:
+                ZOHO.update_lead(str(zid), {"Lead_Status": status})
+            ZOHO.add_note(str(zid), title, body)
+            what = "Sent to Zoho: their lead is updated" + (f" to '{status}'" if status else "") + " with the appointment."
+        else:
+            zid = ZOHO.create_lead(zoho_new_lead_fields(rec, status))
+            if not zid:
+                return False, "Zoho didn't return the new lead"
+            ZOHO.add_note(str(zid), title, body)
+            what = "Sent to Zoho: new lead added with the appointment."
+        rec["zoho_id"], rec["zoho_module"] = str(zid), module
+        rec["zoho_sent_at"] = now_uk().isoformat(timespec="seconds")
+        return True, what
+    except ZohoError as exc:
+        return False, str(exc)
+    except Exception as exc:  # Network trouble: try again later
+        return False, f"couldn't reach Zoho ({type(exc).__name__})"
+
+
+def zoho_retry_pending() -> Tuple[int, int]:
+    data = crm_get()
+    ok = bad = 0
+    changes: Dict[str, Dict[str, Any]] = {}
+    for rid, r in data.items():
+        if not isinstance(r, dict) or not r.get("zoho_pending"):
+            continue
+        rec, left = dict(r), []
+        for item in r["zoho_pending"]:
+            good, msg = zoho_send_appt(rec, item.get("appt") or {}, item.get("notes") or "")
+            if good:
+                ok += 1
+            else:
+                bad += 1
+                left.append(dict(item, error=msg))
+        rec["zoho_pending"] = left
+        changes[rid] = rec
+    if changes:
+        crm_save(changes, f"Zoho: sent {ok} waiting appointment(s)")
+    return ok, bad
+
+
+def render_zoho_pending() -> None:
+    if not zoho_appt_on():
+        return
+    waiting = [r for r in crm_get().values() if isinstance(r, dict) and r.get("zoho_pending")]
+    if not waiting:
+        return
+    n = sum(len(r["zoho_pending"]) for r in waiting)
+    last = waiting[0]["zoho_pending"][-1].get("error") or ""
+    w1, w2 = st.columns([3, 1])
+    w1.warning(f"📅 {n} appointment(s) not in Zoho yet ({', '.join(rec_label(r) for r in waiting[:3])}"
+               f"{'…' if len(waiting) > 3 else ''}). Last problem: {last}")
+    if w2.button("📤 Send to Zoho", key="zoho_pending_go", **FULL_WIDTH):
+        with st.spinner("Sending to Zoho…"):
+            ok, bad = zoho_retry_pending()
+        st.session_state["sh_flash"] = f"📤 Sent {ok} appointment(s) to Zoho." + (f" {bad} still waiting." if bad else "")
+        st.rerun()
+
+
+# ---------------- 🏛 Automatic Companies House check in the Caller ----------------
+def caller_ch_check(rid: str) -> Optional[Dict[str, Any]]:
+    """Checks the firm about to be dialled if it hasn't been checked in 30 days. Returns the updated record, or None."""
+    ss = st.session_state
+    key = ch_api_key if "ch_api_key" in globals() else secret_ch_key
+    if not key or _secret_value("AUTO_CH_CHECK", "yes").strip().lower() in ("no", "false", "0", "off"):
+        return None
+    done = ss.setdefault("ch_auto_done", set())
+    r = crm_get().get(rid)
+    if not r or rid in done or not (r.get("company_number") or r.get("company")):
+        return None
+    if str(r.get("ch_checked_at") or "") >= (now_uk() - timedelta(days=30)).isoformat():
+        return None
+    done.add(rid)
+    with st.spinner("🏛 Checking Companies House before you dial…"):
+        try:
+            upd, _note = ch_check_one(dict(r), key)
+        except Exception:
+            return None  # Never hold up a call: it'll try again next time they come up
+    upd = upd or {"ch_checked_at": now_uk().isoformat(timespec="seconds")}  # Not found: don't keep asking
+    latest = crm_get().get(rid) or r
+    rec = {**latest, **upd}
+    crm_save({rid: rec}, f"Companies House check: {rec_label(rec)}")
+    return rec
 
 
 # ---------------- 🏛 Companies House check (free, light: 2 calls per firm) ----------------
@@ -10197,10 +11437,12 @@ def dispatch_sales_hub_views() -> None:
     view = st.session_state.get("view")
     pages = {"customers": render_customers_page, "caller": render_caller_page, "callbacks": render_callbacks_page,
              "pipeline": render_pipeline_page, "local": render_local_page, "overview": render_overview_page,
-             "zoho": render_zoho_sync_page}
+             "deals": render_deals_page, "dashboard": render_dashboard_page,
+             "map": render_map_page, "zoho": render_zoho_sync_page}
     if view not in pages:
         return
-    render_html(SH_CSS + CALL_CSS)
+    render_html(SH_CSS + CALL_CSS + (LIGHT_CSS if light_mode() else ""))
+    render_zoho_pending()
     pages[view]()
     data = crm_get()
     today = now_uk().date()
