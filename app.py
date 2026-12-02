@@ -570,10 +570,21 @@ def check_password() -> bool:
         st.error("Add APP_PASSWORD under App settings → Secrets, then reload.")
         return False
 
+    users = active_hub_users()
+
     def password_entered():
         typed = st.session_state.get("password", "").encode("utf-8")
         role, who = None, ""
-        if hmac.compare_digest(typed, str(configured_password).encode("utf-8")):
+        picked = st.session_state.get("login_user") or ""
+        u = users.get(picked)
+        if u:  # The picked user: their own password if they have one, otherwise the shared APP_PASSWORD
+            ok = (hmac.compare_digest(_pw_hash(typed.decode("utf-8")), u["pw"]) if u.get("pw")
+                  else hmac.compare_digest(typed, str(configured_password).encode("utf-8")))
+            if ok:
+                role, who = "full", picked
+                st.session_state["hub_user"] = picked
+                st.session_state["hub_admin"] = u.get("role") == "Admin"
+        elif hmac.compare_digest(typed, str(configured_password).encode("utf-8")):
             role = "full"
         if not role:  # Named logins: [HUB_USERS] Name = "password" in Secrets; their name goes on every call they log
             try:
@@ -610,6 +621,8 @@ def check_password() -> bool:
         )
         with st.container(key="card-login"):
             with st.form("Credentials", border=False):
+                if users:
+                    st.selectbox("Who's signing in?", list(users), key="login_user")
                 st.text_input("Access password", type="password", key="password",
                               placeholder="Enter your password")
                 st.form_submit_button("Sign in", on_click=password_entered,
@@ -623,8 +636,6 @@ def check_password() -> bool:
     return False
 
 
-if not check_password():
-    st.stop()
 
 # ==========================================
 # 1. VERTICALS, CRMS & PITCH PLAYBOOKS
@@ -5596,6 +5607,41 @@ def render_leads_table(df: pd.DataFrame, key: str):
         return st.dataframe(df, use_container_width=True, **common)  # Older Streamlit
 
 
+# ---------------- 👥 Users (sign-in list, managed by an Admin on the Users page) ----------------
+USERS_STORE = SentLog("GITHUB_USERS_PATH", "users.json", ".sales_hub_users.json")
+DEFAULT_USERS = {"Admin": "Admin", "Mark": "Admin", "Telesales 1": "Telesales", "Telesales 2": "Telesales",
+                 "Telesales 3": "Telesales"}
+USER_ROLES = ["Admin", "Telesales"]
+
+
+def _pw_hash(pw: str) -> str:
+    return hashlib.sha256(("maincoms-hub:" + (pw or "")).encode("utf-8")).hexdigest()
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def _users_saved() -> Dict[str, Any]:
+    try:
+        return USERS_STORE.load() or {}
+    except Exception:
+        return {}
+
+
+def hub_users() -> Dict[str, Dict[str, Any]]:
+    """Everyone who can sign in: {name: {role, active, pw (a hash, or "" for the shared password)}}."""
+    saved = _users_saved()
+    users = saved.get("users") if isinstance(saved.get("users"), dict) else None
+    if not users:
+        users = {n: {"role": r, "active": True, "pw": ""} for n, r in DEFAULT_USERS.items()}
+    return users
+
+
+def active_hub_users() -> Dict[str, Dict[str, Any]]:
+    return {n: u for n, u in hub_users().items() if u.get("active", True)}
+
+
+if not check_password():
+    st.stop()
+
 st.set_page_config(
     page_title=f"{APP_NAME} · Prospect Discovery & Dossiers",
     page_icon=logo_icon(),
@@ -6073,6 +6119,21 @@ with st.sidebar:
         f'<div style="padding:4px 2px 2px 2px">{logo_full(190)}</div>'
         f'<div class="pe-brand" style="padding-top:6px"><div><div class="n">{APP_NAME}</div><div class="s">{APP_TAGLINE}</div></div></div>'
     )
+    _me = st.session_state.get("hub_user") or (st.session_state.get("sender_profile") or {}).get("name") or ""
+    _s1, _s2 = st.columns([1.15, 1], vertical_alignment="center")
+    _s1.caption(f"👤 Signed in as **{esc(_me)}**" if _me else "")
+    if _s2.button("Sign out", key="sb_signout", **FULL_WIDTH):
+        for _k in list(st.session_state):
+            del st.session_state[_k]
+        st.rerun()
+    if not QUICK_MODE:
+        def _sb_find() -> None:
+            q_ = (st.session_state.get("sb_find") or "").strip()
+            if q_:
+                st.session_state["find_q"], st.session_state["_goto_view"] = q_, "find"
+                st.session_state["sb_find"] = ""
+        st.text_input("🔎 Find a customer", key="sb_find", on_change=_sb_find,
+                      placeholder="Company, contact, phone or postcode, then Enter")
     # ---- Workspace switch (bookmarkable: ?view=calls) ----
     if QUICK_MODE:  # Telemarketer login: Quick add only
         st.session_state["view"] = "quick"
@@ -6082,12 +6143,14 @@ with st.sidebar:
         if "view" not in st.session_state:
             st.session_state["view"] = st.query_params.get("view") if st.query_params.get("view") in (
                 "customers", "caller", "callbacks", "pipeline", "local", "overview", "prospect", "activity", "map", "deals",
-                "dashboard", "zoho") else "caller"
+                "dashboard", "zoho", "find", "users") else "caller"
         _n_to_call = 0
-        _views = {"caller": "📞  Caller", "callbacks": "🗓  Call-backs", "customers": "📇  Customers",
+        _views = {"caller": "📞  Caller", "find": "🔎  Find a customer", "callbacks": "🗓  Call-backs", "customers": "📇  Customers",
                   "pipeline": "💼  Pipeline", "deals": "💷  Sold deals", "dashboard": "📊  Dashboard", "overview": "📈  Overview",
                   "local": "📍  Local hit list", "map": "🗺️  CRM Map",
                   "prospect": "🎯  Prospecting", "activity": "✉️  Email activity", "zoho": "🔄  Zoho sync"}
+        if st.session_state.get("hub_admin"):
+            _views["users"] = "👥  Users"
         if st.session_state["view"] not in _views:
             st.session_state["view"] = "caller"
         if st.session_state.get("w_view") not in _views:
@@ -6978,10 +7041,17 @@ import uuid as _uuid
 
 CRM_STORE = ShardedStore(legacy=SentLog("GITHUB_CRM_PATH", "customers.json", ".sales_hub_customers.json", compact=True))
 PIPELINE = ["New", "No answer", "Call back", "Appointment", "Quoted", "Won", "Installed", "Lost", "Not interested",
-            "Do not call", "Bad number"]
-CLOSED = {"Won", "Installed", "Lost", "Not interested", "Do not call", "Bad number"}
+            "Non qual", "Do not call", "Bad number"]
+CLOSED = {"Won", "Installed", "Lost", "Not interested", "Non qual", "Do not call", "Bad number"}
+# Can't book, but not because they said no: the reason is kept on the record and in the Overview
+NON_QUALS = [("🏢 Head office deals", "Head office deals", "They have no say over telecoms: it's dealt with by a head office"),
+             ("🏬 Serviced office", "Serviced office", "Telecoms come with the office / rent"),
+             ("📱 No system / mobiles", "No system / mobiles only", "No need for a system: home-based, or runs on mobiles"),
+             ("🆕 System age (< 2 yrs)", "System age", "Had a new phone system in the last 2 years"),
+             ("💷 Low call spend", "Call spend", "Pays very little for telecoms and doesn't want to change")]
 STATUS_TONE = {"New": "accent", "No answer": "", "Call back": "warn", "Appointment": "good", "Quoted": "good",
-               "Won": "good", "Installed": "good", "Lost": "muted", "Not interested": "muted", "Do not call": "risk",
+               "Won": "good", "Installed": "good", "Lost": "muted", "Not interested": "muted", "Non qual": "muted",
+               "Do not call": "risk",
                "Bad number": "risk"}
 APPT_RESULTS = ["", "Sat – sold", "Sat – quoted / thinking", "Sat – not sold", "No show", "Cancelled"]
 SOLD = {"Won", "Installed"}
@@ -7526,7 +7596,7 @@ def find_match(row: Dict[str, Any], data: Dict[str, Any], idx: Dict[str, Dict[st
 
 
 def import_rows(df: pd.DataFrame, mapping: Dict[str, Optional[str]], source: str, overwrite: bool,
-                keep_extra: bool = True) -> Tuple[int, int, int]:
+                keep_extra: bool = True, lead_source: str = "") -> Tuple[int, int, int]:
     data = dict(crm_get())
     idx = crm_index(data)
     mapped_cols = {c for c in mapping.values() if c}
@@ -7563,6 +7633,8 @@ def import_rows(df: pd.DataFrame, mapping: Dict[str, Optional[str]], source: str
         rid = find_match(row, data, idx)
         rec = dict(data.get(rid) or {}) if rid else {"id": new_id(), "status": "New", "calls": [], "created_at": stamp,
                                                       "created_by": who, "source": source}
+        if lead_source and not rid:  # New to the list: customers already on it keep their own lead source
+            rec["lead_source"] = lead_source
         for f, _lbl in CRM_FIELDS:
             v = row.get(f)
             if v and (overwrite or not str(rec.get(f) or "").strip()):
@@ -8072,6 +8144,8 @@ def log_outcome(rid: str, outcome: str, notes: str = "", next_action: Optional[d
     if deal:
         rec["deal"] = dict(rec.get("deal") or {}, **deal)
         rec["deal"]["won_by"] = deal.get("won_by") or rec["deal"].get("won_by") or who
+        if rec["deal"].get("origin") and not rec.get("lead_source"):
+            rec["lead_source"] = rec["deal"]["origin"]
     if not rec.get("owner"):
         rec["owner"] = who
     if rec.get("zoho_id"):  # Mirror the outcome onto the Maincomms lead in Zoho (or queue it if Zoho is down)
@@ -8207,7 +8281,10 @@ def name_gate() -> bool:
 
 def record_card_html(r: Dict[str, Any]) -> str:
     st_ = r.get("status") or "New"
-    meta = [chip(st_, STATUS_TONE.get(st_, ""))]
+    meta = [chip(st_ + (f": {r['non_qual']}" if st_ == "Non qual" and r.get("non_qual") else ""),
+                 STATUS_TONE.get(st_, ""))]
+    ls = lead_source_of(r)
+    meta.append(chip(f"Lead: {ls}" if ls else "Lead source not set", "" if ls else "warn"))
     if r.get("sector"):
         meta.append(chip(r["sector"], "muted"))
     if r.get("town") or r.get("postcode"):
@@ -8367,8 +8444,13 @@ def render_record_editor(rid: str) -> None:
                                   if (r.get("status") or "New") in PIPELINE else 0)
             nd = p2.date_input("Next action date", value=to_date(r.get("next_action")), format="DD/MM/YYYY")
             owner = p3.text_input("Owner", value=r.get("owner") or "")
-            next_note = st.text_input("Next action note", value=r.get("next_note") or "",
+            n1, n2 = st.columns([2, 1])
+            next_note = n1.text_input("Next action note", value=r.get("next_note") or "",
                                       placeholder="e.g. Send quote for 6 handsets")
+            ls_now = lead_source_of(r)
+            ls_opts = [""] + lead_origins() + ([ls_now] if ls_now and ls_now not in lead_origins() else [])
+            lead_src = n2.selectbox("Lead source", ls_opts, index=ls_opts.index(ls_now) if ls_now in ls_opts else 0,
+                                    format_func=lambda x: x or "Not set")
             render_html('<div class="sh-section">Deal (when sold)</div>')
             deal = deal_inputs(f"ed_deal_{rid}_{ver}", r)
             facts = [(lbl, r.get(k)) for k, lbl in (
@@ -8397,6 +8479,10 @@ def render_record_editor(rid: str) -> None:
                    "handsets": int(hs) or "", "provider": prov.strip(), "contract_end": ce.isoformat() if ce else "",
                    "ho_phone": normalise_uk_phone(ho) or ho.strip(), "tps_ok": bool(tps_ok),
                    "tags": [t.strip() for t in tags_in.split(",") if t.strip()]}
+            if lead_src and lead_src != lead_source_of(r):
+                new["lead_source"] = lead_src
+            if status != "Non qual":
+                new.pop("non_qual", None)
             if not nd:
                 new["next_time"] = ""
             if status == "Installed" and not (r.get("deal") or {}).get("installed_at"):
@@ -8423,12 +8509,18 @@ def add_customer_form() -> None:
         with st.form("sh_add", border=False):
             c = st.columns(2)
             v = {f: c[i % 2].text_input(lbl) for i, (f, lbl) in enumerate(CRM_FIELDS) if f not in ("notes", "sector")}
-            v["sector"] = st.selectbox("Sector", [""] + sorted(VERTICAL_PRESETS))
+            s1, s2 = st.columns(2)
+            v["sector"] = s1.selectbox("Sector", [""] + sorted(VERTICAL_PRESETS))
+            v["lead_source"] = s2.selectbox("Lead source", [""] + lead_origins(), format_func=lambda x: x or "Pick one",
+                                            help="Where this lead came from, e.g. AI Meraki, MVF. Used to compare lead sources.")
             v["notes"] = st.text_area("Notes", height=70)
             go = st.form_submit_button("Add customer", type="primary")
         if go:
             if not (v["company"].strip() or v["contact"].strip()):
                 st.warning("Add at least a company or contact name.")
+                return
+            if not v["lead_source"]:
+                st.warning("Pick a lead source, so we can see how each source performs.")
                 return
             data = crm_get()
             m = find_match(v, data, crm_index(data))
@@ -8494,9 +8586,15 @@ def render_import_box() -> None:
         overwrite = u1.radio("When a customer is already on the list",
                              ["Only fill in blanks (safe)", "Update with the sheet's values"], key="sh_up_mode",
                              horizontal=True) == "Update with the sheet's values"
-        if u2.button(f"⬆️ Import {len(df):,} rows", type="primary", **FULL_WIDTH):
+        guess = lead_source_of({"source": up.name})
+        lo = [""] + lead_origins()
+        lsrc = u1.selectbox("Lead source for everyone in this file", lo, index=lo.index(guess) if guess in lo else 0,
+                            format_func=lambda x: x or "Pick one", key=f"sh_up_ls_{up.name}",
+                            help="Where this list came from, e.g. MVF or Network Telecoms data. Customers already on"
+                                 " the list keep their own lead source.")
+        if u2.button(f"⬆️ Import {len(df):,} rows", type="primary", **FULL_WIDTH, disabled=not lsrc):
             with st.spinner("Importing…"):
-                a, u, s_ = import_rows(df, mapping, f"Upload: {up.name}", overwrite)
+                a, u, s_ = import_rows(df, mapping, f"Upload: {up.name}", overwrite, lead_source=lsrc)
             st.session_state["sh_flash"] = f"⬆️ Imported {esc(up.name)}: {a:,} added, {u:,} updated" + \
                 (f", {s_:,} empty rows skipped." if s_ else ".")
             st.session_state["sh_up_ver"] = st.session_state.get("sh_up_ver", 0) + 1
@@ -8816,6 +8914,15 @@ def render_caller_page() -> None:
                             fields=learned)
                 to_queue_for_email(rid)
                 st.rerun()
+            render_html('<div class="sh-section">Non qual: can\'t book because…</div>')
+            nq = st.columns(2)
+            for i_, (lbl_, reason_, tip_) in enumerate(NON_QUALS):
+                if nq[i_ % 2].button(lbl_, key=f"ca_nq{i_}_{rid}", **FULL_WIDTH, help=tip_):
+                    log_outcome(rid, f"Non qual: {reason_}", notes, status="Non qual", clear_next=True,
+                                fields=dict(learned or {}, non_qual=reason_))
+                    ss["sh_flash"] = f"🚫 {esc(rec_label(r))}: non qual ({esc(reason_.lower())})."
+                    ss["caller_rid"] = None
+                    st.rerun()
             if x4.button("⏭ Skip", key=f"ca_skip_{rid}", **FULL_WIDTH, help="Move on without logging anything"):
                 nxt = order[(order.index(rid) + 1) % len(order)] if rid in order and len(order) > 1 else None
                 ss["caller_rid"] = nxt
@@ -9009,7 +9116,7 @@ GEO_STORE = SentLog("GITHUB_GEO_PATH", "geo.json", ".sales_hub_geo.json", compac
 MAP_PIN_COLOURS = {  # RGB per status: open work bright, closed work dim
     "New": (59, 130, 246), "No answer": (148, 163, 184), "Call back": (245, 158, 11),
     "Appointment": (34, 197, 94), "Quoted": (20, 184, 166), "Won": (168, 85, 247), "Installed": (168, 85, 247),
-    "Lost": (100, 116, 139), "Not interested": (100, 116, 139), "Do not call": (239, 68, 68),
+    "Lost": (100, 116, 139), "Not interested": (100, 116, 139), "Non qual": (120, 113, 108), "Do not call": (239, 68, 68),
     "Bad number": (239, 68, 68),
 }
 MAP_MAX_PINS = 15000
@@ -9139,6 +9246,12 @@ def _map_quick_outcomes(rid: str, r: Dict[str, Any]) -> None:
                  f" {ap_time.strftime('%H:%M')} ({esc(ap_kind.lower())}). Pins nearby are worth a call.",
                  next_action=ap_date, status="Appointment",
                  appt={"at": at, "kind": ap_kind, "with": ap_with.strip(), "notes": notes.strip(), "rep": ap_rep})
+    with st.expander("🚫 Non qual (can't book)"):
+        nq = st.columns(2)
+        for i_, (lbl_, reason_, tip_) in enumerate(NON_QUALS):
+            if nq[i_ % 2].button(lbl_, key=f"mp_nq{i_}_{rid}", **FULL_WIDTH, help=tip_):
+                done(f"Non qual: {reason_}", f"🚫 {esc(rec_label(r))}: non qual ({esc(reason_.lower())}).",
+                     status="Non qual", clear_next=True, fields={"non_qual": reason_})
     x1, x2, x3 = st.columns(3)
     if x1.button("👎 Not interested", key=f"mp_ni_{rid}", **FULL_WIDTH):
         done("Not interested", f"👎 {esc(rec_label(r))} marked not interested.", status="Not interested", clear_next=True)
@@ -9459,21 +9572,61 @@ def render_overview_page() -> None:
         else:
             st.caption("No activity in this period yet.")
 
+    l1, l2 = st.columns(2)
+    with l1:
+        with st.container(key="card-sh-why"):
+            section_header("05", "Why we couldn't book", f"Not interested and non quals · {period.lower()}")
+            reasons = ["Not interested"] + [f"Non qual: {nq[1]}" for nq in NON_QUALS]
+            who_ = sorted({c.get("by") for c in calls_p if c.get("outcome") in reasons and c.get("by")})
+            rows_ = []
+            for rs in reasons:
+                row_ = {"Reason": rs.replace("Non qual: ", "Non qual – ")}
+                for p in who_:
+                    row_[p] = sum(1 for c in calls_p if c.get("outcome") == rs and c.get("by") == p)
+                row_["Total"] = sum(1 for c in calls_p if c.get("outcome") == rs)
+                rows_.append(row_)
+            if any(x["Total"] for x in rows_):
+                st.dataframe(pd.DataFrame(rows_), hide_index=True, **FULL_WIDTH)
+            else:
+                st.caption("None logged in this period yet.")
+    with l2:
+        with st.container(key="card-sh-bysource"):
+            section_header("06", "By lead source", f"How each source performs · {period.lower()}")
+            src_of = {r["id"]: (lead_source_of(r) or "Not set") for r in recs}
+            srcs = sorted({src_of.get(c["rid"], "Not set") for c in calls_p} | {src_of.get(a["rid"], "Not set") for a in booked_p}
+                          | {src_of.get(r["id"], "Not set") for r in won_p})
+            rows_ = []
+            for sname in srcs:
+                cs = [c for c in calls_p if src_of.get(c["rid"]) == sname]
+                bs = [a for a in booked_p if src_of.get(a["rid"]) == sname]
+                ws = [r for r in won_p if src_of.get(r["id"]) == sname]
+                rows_.append({"Lead source": sname, "Calls": len(cs), "Appointments": len(bs),
+                              "Calls per appt": round(len(cs) / len(bs), 1) if bs else None, "Deals won": len(ws),
+                              "Non quals": sum(1 for c in cs if str(c.get("outcome", "")).startswith("Non qual")),
+                              "Contract value (£)": round(sum(deal_values(r)[3] for r in ws), 2)})
+            if rows_:
+                st.dataframe(pd.DataFrame(rows_).sort_values(["Appointments", "Calls"], ascending=False), hide_index=True,
+                             **FULL_WIDTH, column_config={"Contract value (£)": st.column_config.NumberColumn(format="£%.0f")})
+            else:
+                st.caption("No activity in this period yet.")
+
     t1, t2 = st.columns(2)
     with t1:
         with st.container(key="card-sh-appts"):
-            section_header("05", "Upcoming appointments", "Next 14 days")
+            section_header("07", "Upcoming appointments", "Next 14 days")
             ups = sorted([a for a in upcoming if (_when(a["at"]) or now) <= now + timedelta(days=14)], key=lambda a: a["at"])
             if ups:
-                st.dataframe(pd.DataFrame([{"When": (_when(a["at"]) or now).strftime("%a %d %b %H:%M"), "Company": a["company"],
-                                            "Where": " ".join(x for x in (a["town"], a["postcode"]) if x),
-                                            "Type": a.get("kind") or "", "With": a.get("with") or "",
-                                            "Booked by": a.get("booked_by") or ""} for a in ups]), hide_index=True, **FULL_WIDTH)
+                st.caption("Tick a row to open the customer.")
+                clickable_rows(pd.DataFrame([{"When": (_when(a["at"]) or now).strftime("%a %d %b %H:%M"), "Company": a["company"],
+                                              "Where": " ".join(x for x in (a["town"], a["postcode"]) if x),
+                                              "Type": a.get("kind") or "", "With": a.get("with") or "",
+                                              "Booked by": a.get("booked_by") or ""} for a in ups]),
+                               [a["rid"] for a in ups], "ov_ups")
             else:
                 st.caption("No appointments in the next 14 days.")
     with t2:
         with st.container(key="card-sh-overdue"):
-            section_header("06", "Overdue follow-ups", "Next action date has passed")
+            section_header("08", "Overdue follow-ups", "Next action date has passed")
             od = sorted([r for r in open_pipe if (to_date(r.get("next_action")) or date.max) < today],
                         key=lambda r: to_date(r.get("next_action")))
             if od:
@@ -9484,7 +9637,7 @@ def render_overview_page() -> None:
                 st.caption("Nothing overdue. 👏")
 
     with st.container(key="card-sh-deals"):
-        section_header("07", "Won deals & renewals", "Every won deal, with its contract end date")
+        section_header("09", "Won deals & renewals", "Every won deal, with its contract end date")
         if won:
             rows = []
             for r in sorted(won, key=lambda r: (r.get("deal") or {}).get("won_at", ""), reverse=True):
@@ -9564,7 +9717,7 @@ TPS_OPTS = ["Leave out TPS / CTPS numbers", "Include them", "Only TPS / CTPS"]
 OWNER_OPTS = ["Anyone", "Mine", "Unassigned"]
 SEG_DEFAULT: Dict[str, Any] = {
     "q": "", "status": [], "areas": [], "district": "", "regions": [], "sectors": [], "emp": [], "credit": [],
-    "lease": [], "markets": [], "assets": [], "lines": [], "tags": [], "sources": [], "handsets_min": 0,
+    "lease": [], "markets": [], "assets": [], "lines": [], "tags": [], "sources": [], "leadsrc": [], "handsets_min": 0,
     "tps": TPS_OPTS[0], "trading_only": True, "owner": OWNER_OPTS[0], "gaps": False,
 }
 
@@ -9599,7 +9752,7 @@ def _seg_options(sig: Tuple[Any, ...], _data: Dict[str, Any]) -> Dict[str, List[
     """Every value in the list for each filter, with how many records have it (cached until the list changes)."""
     from collections import Counter
     c: Dict[str, Counter] = {k: Counter() for k in ("areas", "regions", "sectors", "markets", "assets", "lines",
-                                                     "tags", "sources")}
+                                                     "tags", "sources", "leadsrc")}
     for r in _data.values():
         if not isinstance(r, dict):
             continue
@@ -9612,6 +9765,7 @@ def _seg_options(sig: Tuple[Any, ...], _data: Dict[str, Any]) -> Dict[str, List[
                 c[k][str(r[f])] += 1
         for t in r.get("tags") or []:
             c["tags"][t] += 1
+        c["leadsrc"][lead_source_of(r) or "Not set"] += 1
     return {k: sorted(v.items(), key=lambda kv: (-kv[1], kv[0])) for k, v in c.items()}
 
 
@@ -9643,6 +9797,8 @@ def seg_match(r: Dict[str, Any], seg: Dict[str, Any], today: date, me: str = "")
         if seg.get(k) and str(r.get(f) or "") not in seg[k]:
             return False
     if seg.get("tags") and not set(seg["tags"]) & set(r.get("tags") or []):
+        return False
+    if seg.get("leadsrc") and (lead_source_of(r) or "Not set") not in seg["leadsrc"]:
         return False
     if seg.get("emp") and emp_band(r.get("employees")) not in seg["emp"]:
         return False
@@ -9707,6 +9863,7 @@ SEG_WHY = [("emp", "staff size", "no staff number on record"), ("credit", "credi
            ("lease", "contract / lease end", "no end date known"), ("status", "status", ""),
            ("sectors", "sector", ""), ("markets", "leased equipment", ""), ("assets", "leased asset", ""),
            ("lines", "phone line type", ""), ("tags", "tags", ""), ("sources", "where they came from", ""),
+           ("leadsrc", "lead source", ""),
            ("handsets_min", "handsets", ""), ("owner", "whose", ""), ("gaps", "missing email or phone", ""),
            ("q", "search", "")]
 
@@ -9813,12 +9970,15 @@ def render_segment_filters(prefix: str, show_status: bool = True, defaults: Opti
         n3.multiselect("Phone line type", [a for a, _ in opts["lines"]], key=_seg_key(prefix, "lines"),
                        format_func=lambda a: lm.get(a, a), placeholder="Any",
                        help="ISDN and analogue lines are switched off in the 2027 digital switchover")
-        o1, o2, o3 = st.columns(3)
+        o1, o2, o4, o3 = st.columns(4)
         tm = fmt(opts["tags"])
         o1.multiselect("Tags", [a for a, _ in opts["tags"]], key=_seg_key(prefix, "tags"),
                        format_func=lambda a: tm.get(a, a), placeholder="Any")
+        lsm = fmt(opts["leadsrc"])
+        o2.multiselect("Lead source", [a for a, _ in opts["leadsrc"]], key=_seg_key(prefix, "leadsrc"),
+                       format_func=lambda a: lsm.get(a, a), placeholder="Any source")
         srm = fmt(opts["sources"])
-        o2.multiselect("Came from", [a for a, _ in opts["sources"]], key=_seg_key(prefix, "sources"),
+        o4.multiselect("Came from (list)", [a for a, _ in opts["sources"]], key=_seg_key(prefix, "sources"),
                        format_func=lambda a: srm.get(a, a), placeholder="Any list")
         o3.number_input("At least this many handsets", min_value=0, step=1, key=_seg_key(prefix, "handsets_min"),
                         help="Only counts records where a handset number has been filled in")
@@ -10051,11 +10211,12 @@ def render_callbacks_page() -> None:
     if appts_today:
         with st.container(key="card-sh-cbap"):
             section_header("📅", "Appointments today", "Booked visits and calls")
-            st.dataframe(pd.DataFrame([{"Time": (_when(a["at"]) or now).strftime("%H:%M"), "Company": rec_label(r),
-                                        "Where": " ".join(x for x in (r.get("town"), r.get("postcode")) if x),
-                                        "Type": a.get("kind") or "", "With": a.get("with") or "",
-                                        "Rep": a.get("rep") or "", "Booked by": a.get("booked_by") or ""}
-                                       for a, r in appts_today]), hide_index=True, **FULL_WIDTH)
+            st.caption("Tick a row to open the customer.")
+            clickable_rows(pd.DataFrame([{"Time": (_when(a["at"]) or now).strftime("%H:%M"), "Company": rec_label(r),
+                                          "Where": " ".join(x for x in (r.get("town"), r.get("postcode")) if x),
+                                          "Type": a.get("kind") or "", "With": a.get("with") or "",
+                                          "Rep": a.get("rep") or "", "Booked by": a.get("booked_by") or ""}
+                                         for a, r in appts_today]), [r["id"] for _, r in appts_today], "cb_appts")
     for gi, (title, recs, tone) in enumerate(groups):
         recs = sorted(recs, key=lambda r: (r["next_action"], r.get("next_time") or "99", rec_label(r).lower()))
         with st.container(key=f"card-sh-cb{gi}"):
@@ -10303,16 +10464,230 @@ def render_pipeline_page() -> None:
         if not ups:
             st.caption("Nothing booked ahead.")
         else:
-            st.dataframe(pd.DataFrame([{"When": (_when(a["at"]) or now).strftime("%a %d %b %H:%M"), "Company": rec_label(r),
-                                        "Where": " ".join(x for x in (r.get("town"), r.get("postcode")) if x),
-                                        "Type": a.get("kind") or "", "With": a.get("with") or "", "Rep": a.get("rep") or "",
-                                        "Booked by": a.get("booked_by") or "",
-                                        "Handsets": int(to_num(r.get("handsets")) or 0) or None} for a, r in ups]),
-                         hide_index=True, **FULL_WIDTH)
+            st.caption("Tick a row to open the customer.")
+            clickable_rows(pd.DataFrame([{"When": (_when(a["at"]) or now).strftime("%a %d %b %H:%M"), "Company": rec_label(r),
+                                          "Where": " ".join(x for x in (r.get("town"), r.get("postcode")) if x),
+                                          "Type": a.get("kind") or "", "With": a.get("with") or "", "Rep": a.get("rep") or "",
+                                          "Booked by": a.get("booked_by") or "",
+                                          "Handsets": int(to_num(r.get("handsets")) or 0) or None} for a, r in ups]),
+                           [r["id"] for _, r in ups], "pl_ahead")
+
+
+
+# ---------------- 🔎 Find a customer ----------------
+def find_customers(q: str, limit: int = 200) -> List[str]:
+    """Record ids matching a company, contact, phone, email, town or postcode. Best matches first."""
+    q = (q or "").strip().lower()
+    if len(q) < 2:
+        return []
+    digits = re.sub(r"\D", "", q)
+    pcq = q.replace(" ", "").upper()
+    scored = []
+    for r in crm_get().values():
+        if not isinstance(r, dict) or not r.get("id"):
+            continue
+        name = (r.get("company") or "").lower()
+        score = 0
+        if name.startswith(q):
+            score = 5
+        elif q in name:
+            score = 4
+        elif q in (r.get("contact") or "").lower() or q in (r.get("email") or "").lower():
+            score = 3
+        elif len(digits) >= 4 and any(digits in re.sub(r"\D", "", str(r.get(f) or "")) for f in ("phone", "mobile", "ho_phone")):
+            score = 3
+        elif len(pcq) >= 2 and norm_pc(r.get("postcode") or "").startswith(pcq):
+            score = 2
+        elif q in (r.get("town") or "").lower() or q in (r.get("trading_name") or "").lower():
+            score = 1
+        if score:
+            scored.append((-score, name, r["id"]))
+    scored.sort()
+    return [rid for _, _, rid in scored[:limit]]
+
+
+def open_record(rid: str) -> None:
+    """Opens a customer on the Find a customer page (from any list in the app)."""
+    ss = st.session_state
+    ss["find_rid"], ss["_goto_view"] = rid, "find"
+    ss["open_ver"] = ss.get("open_ver", 0) + 1
+
+
+def clickable_rows(df: pd.DataFrame, rids: List[str], key: str, **kw: Any) -> None:
+    """A table where ticking a row opens that customer's full record."""
+    ss = st.session_state
+    try:
+        ev = st.dataframe(df, hide_index=True, width="stretch", selection_mode="single-row", on_select="rerun",
+                          key=f"{key}_{ss.get('open_ver', 0)}", **kw)
+    except TypeError:
+        ev = st.dataframe(df, hide_index=True, use_container_width=True, selection_mode="single-row", on_select="rerun",
+                          key=f"{key}_{ss.get('open_ver', 0)}", **kw)
+    rows = ev.selection.rows if ev else []
+    if rows and rows[0] < len(rids):
+        open_record(rids[rows[0]])
+        st.rerun()
+
+
+def render_find_page() -> None:
+    ss = st.session_state
+    data = crm_get()
+    sh_hero('Find a <span>customer</span>', "Search the whole list by company, contact, phone number, email, town or"
+            " postcode, then open the full record.", [], "Search the whole list")
+    flash()
+    show_crm_error()
+    with st.container(key="card-sh-find"):
+        section_header("01", "Search", "Two letters or more. Tick a result to open it.")
+        q = st.text_input("Search", key="find_q", placeholder="e.g. Harbour Dental, 01792 123456, SA1",
+                          label_visibility="collapsed")
+        hits = find_customers(q)
+        if len(q.strip()) >= 2 and not hits:
+            st.caption("No customers match that. Try part of the name, or the last few digits of the phone number.")
+        if hits:
+            st.caption(f"{len(hits):,} match{'es' if len(hits) != 1 else ''}" + (" (showing the first 200)" if len(hits) == 200 else ""))
+            rows = []
+            for rid in hits:
+                r = data[rid]
+                nd = to_date(r.get("next_action"))
+                rows.append({"Company": rec_label(r), "Contact": r.get("contact") or "", "Phone": r.get("phone") or r.get("mobile") or "",
+                             "Where": " ".join(x for x in (r.get("town"), r.get("postcode")) if x),
+                             "Status": r.get("status") or "New", "Lead source": lead_source_of(r),
+                             "Next action": nd.strftime("%d/%m/%Y") if nd else ""})
+            clickable_rows(pd.DataFrame(rows), hits, "find_tbl", height=min(38 + 35 * len(rows), 360))
+    rid = ss.get("find_rid")
+    r = data.get(rid) if rid else None
+    if not r:
+        return
+    with st.container(key="card-sh-findrec"):
+        section_header("02", rec_label(r), "The full record. Ring them, open them in the Caller, or edit anything below.")
+        render_html(record_card_html(r) + phone_html(r))
+        ap = next_appt(r)
+        if ap:
+            w = _when(ap.get("at"))
+            st.caption(f"📅 Appointment {w.strftime('%a %d %b at %H:%M') if w else ''} · {ap.get('kind') or ''}"
+                       f" · with {ap.get('with') or 'them'} · rep {ap.get('rep') or 'not set'} · booked by {ap.get('booked_by') or '?'}")
+        c1, c2 = st.columns(2)
+        if c1.button("📞 Open in the Caller", key=f"fd_call_{rid}", type="primary", **FULL_WIDTH,
+                     help="The full call screen with every outcome button"):
+            open_in_caller(rid)
+            st.rerun()
+        if c2.button("Close this record", key=f"fd_close_{rid}", **FULL_WIDTH):
+            ss["find_rid"] = None
+            st.rerun()
+    render_record_editor(rid)
+
+
+# ---------------- 👥 Users (Admins only) ----------------
+def users_from_table(ed: pd.DataFrame, users: Dict[str, Dict[str, Any]]) -> Tuple[Dict[str, Dict[str, Any]], List[str]]:
+    """Turns the Users table into {name: {role, active, pw}}, plus any problems that stop it saving."""
+    new: Dict[str, Dict[str, Any]] = {}
+    problems: List[str] = []
+    for _, row in ed.iterrows():
+        name = str(row.get("Name") or "").strip()
+        if not name or name.lower() == "nan":
+            continue
+        if name in new:
+            problems.append(f"'{name}' is in the list twice.")
+            continue
+        old = users.get(str(row.get("_orig") or "")) or {}
+        pw = ""
+        if row.get("Password") == "Own password":
+            typed = str(row.get("New password") or "").strip()
+            typed = "" if typed.lower() in ("nan", "none") else typed
+            pw = _pw_hash(typed) if typed else old.get("pw", "")
+            if not pw:
+                problems.append(f"Type a new password for {name}, or set them to the shared password.")
+        role = row.get("Role") if row.get("Role") in USER_ROLES else "Telesales"
+        active = row.get("Active")
+        new[name] = {"role": role, "active": True if active is None or active != active else bool(active), "pw": pw}
+    if not any(u["role"] == "Admin" and u["active"] for u in new.values()):
+        problems.append("Keep at least one active Admin, or nobody can manage users.")
+    return new, problems
+
+
+def render_users_page() -> None:
+    ss = st.session_state
+    sh_hero('Hub <span>users</span>', "Who can sign in. Add telesales as they join, rename the Telesales 1–3 logins,"
+            " or give someone their own password.", [], "Admins only")
+    flash()
+    if not ss.get("hub_admin"):
+        st.warning("Only an Admin can manage users.")
+        return
+    users = hub_users()
+    df = pd.DataFrame([{"_orig": n, "Name": n, "Role": u.get("role") or "Telesales", "Active": bool(u.get("active", True)),
+                        "Password": "Own password" if u.get("pw") else "Shared password", "New password": ""}
+                       for n, u in users.items()])
+    with st.container(key="card-sh-users"):
+        section_header("01", "Users", "Edit in the table, add a row at the bottom for someone new, then Save.")
+        ed = st.data_editor(df, hide_index=True, num_rows="dynamic", key=f"users_ed_{ss.get('users_ver', 0)}", **FULL_WIDTH,
+                            column_order=["Name", "Role", "Active", "Password", "New password"],
+                            column_config={
+                                "Name": st.column_config.TextColumn("Name", required=True,
+                                                                    help="Shown on the sign-in list and on every call they log"),
+                                "Role": st.column_config.SelectboxColumn("Role", options=USER_ROLES, required=True,
+                                                                         help="Admins can see this page"),
+                                "Active": st.column_config.CheckboxColumn("Active", help="Untick to stop someone signing in"),
+                                "Password": st.column_config.SelectboxColumn(
+                                    "Password", options=["Shared password", "Own password"],
+                                    help="Shared = the main APP_PASSWORD. Pick 'Own password' and type it under New password."),
+                                "New password": st.column_config.TextColumn("New password",
+                                                                            help="Only needed for 'Own password'. Leave blank to keep theirs.")})
+        st.caption("Renaming someone (e.g. Telesales 1 → Sarah) changes the sign-in list. Calls they've already logged"
+                   " keep the old name. Everyone uses the shared password unless you give them their own.")
+        if st.button("💾 Save users", type="primary", key="users_save"):
+            new, problems = users_from_table(ed, users)
+            if problems:
+                for pr in problems:
+                    st.warning(pr)
+                return
+            try:
+                USERS_STORE.apply({"users": new}, f"Users updated by {crm_user() or 'an Admin'}")
+            except Exception as exc:
+                st.error(f"Couldn't save the users ({exc}).")
+                return
+            _users_saved.clear()
+            ss["users_ver"] = ss.get("users_ver", 0) + 1
+            ss["sh_flash"] = f"👥 Saved {len(new)} user(s). Changes show on the sign-in screen straight away."
+            st.rerun()
 
 
 # ---------------- 💷 Sold deals register ----------------
-DEFAULT_ORIGINS = ["MVF", "Seed AI", "Meraki AI", "Own data", "Referral", "Existing customer", "Website", "Other"]
+DEFAULT_ORIGINS = ["BNP data", "AI Meraki", "MVF", "Network Telecoms data", "Seed AI", "Referral", "Own data",
+                   "Existing customer", "Website", "Other"]
+# Other spellings seen in lists and file names -> the lead source they mean
+ORIGIN_ALIASES = {"bnp": "BNP data", "masterdata": "BNP data", "meraki": "AI Meraki", "mvf": "MVF", "seed": "Seed AI",
+                  "networktelecoms": "Network Telecoms data", "nwt": "Network Telecoms data", "referral": "Referral",
+                  "website": "Website"}
+
+
+@st.cache_data(show_spinner=False, ttl=300)
+def base_origins() -> List[str]:
+    """LEAD_ORIGINS in Secrets (a list, or comma separated), else the defaults."""
+    try:
+        raw = st.secrets.get("LEAD_ORIGINS") or []
+        base = [x.strip() for x in (raw.split(",") if isinstance(raw, str) else list(raw)) if str(x).strip()]
+    except Exception:
+        base = []
+    return base or list(DEFAULT_ORIGINS)
+
+
+def lead_source_of(r: Dict[str, Any]) -> str:
+    """The record's lead source: set by hand, from its sale, or worked out from the list it came in on."""
+    if r.get("lead_source"):
+        return str(r["lead_source"])
+    d = r.get("deal") or {}
+    if d.get("origin"):
+        return str(d["origin"])
+    src = re.sub(r"[^a-z0-9]", "", f"{r.get('source') or ''} {' '.join(r.get('tags') or [])}".lower())
+    if not src:
+        return ""
+    for o in sorted(base_origins(), key=len, reverse=True):
+        key = re.sub(r"[^a-z0-9]", "", o.lower())
+        if len(key) >= 3 and key in src and o != "Other":
+            return o
+    for k, o in ORIGIN_ALIASES.items():
+        if k in src:
+            return o
+    return ""
 DEAL_TYPES = ["Lease", "Recurring", "Lease + recurring", "Outright"]
 DEAL_STAGE_LABEL = {"Won": "Sold, awaiting install", "Installed": "Installed", "Lost": "Cancelled"}
 DEAL_LABEL_STAGE = {v: k for k, v in DEAL_STAGE_LABEL.items()}
@@ -10321,27 +10696,15 @@ SETTLE_OPTS = ["", "Yes", "No", "N/A"]
 
 def lead_origins() -> List[str]:
     """Where deals come from: LEAD_ORIGINS in Secrets (a list), else the defaults, plus any already used on a deal."""
-    try:
-        raw = st.secrets.get("LEAD_ORIGINS") or []
-        base = [x.strip() for x in (raw.split(",") if isinstance(raw, str) else list(raw)) if str(x).strip()]
-    except Exception:
-        base = []
-    used = [str((r.get("deal") or {}).get("origin")) for r in crm_get().values()
-            if isinstance(r, dict) and (r.get("deal") or {}).get("origin")]
-    return list(dict.fromkeys((base or DEFAULT_ORIGINS) + sorted(used, key=str.lower)))
+    used = {str(v) for r in crm_get().values() if isinstance(r, dict)
+            for v in (r.get("lead_source"), (r.get("deal") or {}).get("origin")) if v}
+    return list(dict.fromkeys(base_origins() + sorted(used, key=str.lower)))
 
 
 def guess_origin(r: Dict[str, Any], origins: List[str]) -> str:
     """The deal's lead origin, or a best guess from where the record came from (e.g. an 'MVF November.csv' upload)."""
     d = r.get("deal") or {}
-    if d.get("origin"):
-        return str(d["origin"])
-    src = re.sub(r"[^a-z0-9]", "", f"{r.get('source') or ''} {' '.join(r.get('tags') or [])}".lower())
-    for o in sorted(origins, key=len, reverse=True):
-        key = re.sub(r"[^a-z0-9]", "", o.lower())
-        if len(key) >= 3 and key in src and o not in ("Other",):
-            return o
-    return ""
+    return str(d.get("origin") or lead_source_of(r))
 
 
 def deal_extra_inputs(prefix: str, rec: Dict[str, Any]) -> Dict[str, Any]:
@@ -10605,6 +10968,8 @@ def save_deal_rows(ed: pd.DataFrame, old_df: pd.DataFrame) -> int:
             rec["calls"] = calls_of(rec) + [{"at": stamp, "by": who, "outcome": "Status changed",
                                              "notes": f"{rec.get('status')} → {stage}"}]
         rec["status"], rec["deal"] = stage, d
+        if d.get("origin") and not rec.get("lead_source"):
+            rec["lead_source"] = d["origin"]
         changes[rec["id"]] = rec
     if changes:
         crm_save(changes, f"Sold deals: {len(changes)} updated")
@@ -11159,7 +11524,8 @@ PUSH_LABELS = {"company": "Company", "email": "Email", "phone": "Phone", "mobile
 HUB_TO_ZOHO_STATUS = {"New": "Not Contacted", "No answer": "Attempted to Contact", "Call back": "Contact in Future",
                       "Appointment": "Contacted", "Quoted": "Contacted", "Won": "Pre-Qualified",
                       "Installed": "Pre-Qualified", "Lost": "Lost Lead", "Not interested": "Not Qualified",
-                      "Do not call": "Junk Lead", "Bad number": "Junk Lead"}
+                      "Do not call": "Junk Lead", "Bad number": "Junk Lead",
+                      "Non qual": "Not Qualified"}
 # Zoho Lead Status → hub status, for leads pulled in for the first time
 ZOHO_TO_HUB_STATUS = {"attempted to contact": "No answer", "contact in future": "Call back",
                       "contacted": "Call back", "junk lead": "Bad number", "lost lead": "Lost",
@@ -11443,7 +11809,8 @@ def dispatch_sales_hub_views() -> None:
     view = st.session_state.get("view")
     pages = {"customers": render_customers_page, "caller": render_caller_page, "callbacks": render_callbacks_page,
              "pipeline": render_pipeline_page, "local": render_local_page, "overview": render_overview_page,
-             "deals": render_deals_page, "dashboard": render_dashboard_page,
+             "deals": render_deals_page, "dashboard": render_dashboard_page, "find": render_find_page,
+             "users": render_users_page,
              "map": render_map_page, "zoho": render_zoho_sync_page}
     if view not in pages:
         return
