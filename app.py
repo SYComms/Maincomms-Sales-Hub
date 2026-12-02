@@ -30,7 +30,7 @@ import streamlit.components.v1 as components
 # ==========================================
 
 APP_NAME = "Maincoms Hub"
-APP_TAGLINE = "Maincoms · south coast leads, calls & deals"
+APP_TAGLINE = "Maincoms · leads, calls & deals"
 
 APP_CSS = """
 <style>
@@ -9087,7 +9087,7 @@ def _map_view(points: List[Tuple[float, float]]) -> Dict[str, float]:
     """Centre and zoom that fit these points."""
     import math
     if not points:
-        return {"latitude": 50.9, "longitude": -1.3, "zoom": 8}  # South coast (SO, PO, BH, GU)
+        return {"latitude": 52.0, "longitude": -1.6, "zoom": 6.2}  # Southern England and Wales
     lats, lons = [p[0] for p in points], [p[1] for p in points]
     span = max(max(lons) - min(lons), (max(lats) - min(lats)) * 1.7, 0.01)
     zoom = max(5.5, min(14.0, math.log2(360 / span) - 0.6))
@@ -9777,7 +9777,7 @@ def render_segment_filters(prefix: str, show_status: bool = True, defaults: Opti
     g2.text_input("Search", key=_seg_key(prefix, "q"), placeholder="Company, contact, phone, postcode, supplier…")
     am = fmt(opts["areas"])
     g3.multiselect("Postcode area", [a for a, _ in opts["areas"]], key=_seg_key(prefix, "areas"),
-                   format_func=lambda a: am.get(a, a), placeholder="e.g. SO, PO, BH, GU")
+                   format_func=lambda a: am.get(a, a), placeholder="e.g. SO, RG, B, CF")
     h1, h2, h3, h4 = st.columns(4)
     h1.multiselect("Staff", [b for b, _, _ in EMP_BANDS] + ["Unknown"], key=_seg_key(prefix, "emp"), placeholder="Any size")
     h2.multiselect("Lease / contract end", LEASE_BANDS, key=_seg_key(prefix, "lease"), placeholder="Any")
